@@ -53,6 +53,30 @@ Este guia leva você do zero até uma tela mostrando **uma foto diferente por di
 | Internet | Só durante a instalação |
 | Um usuário com permissão de `sudo` | Normalmente o usuário que você criou ao instalar o Debian |
 
+### Hardware mínimo
+
+O servidor do photohome é leve: ele só lista as fotos e as entrega pela rede. O efeito visual e a exibição em tela cheia rodam no navegador de quem está vendo (TV, celular, PC).
+
+| | Mínimo (só servidor) | Recomendado (servidor + tela na mesma máquina) |
+|---|---|---|
+| **Processador** | 2 núcleos (x86_64 ou ARM64, ex.: Raspberry Pi 3B+/4) | 4 núcleos |
+| **Memória RAM** | 1 GB | 2 GB ou mais |
+| **Armazenamento do sistema** | 8 GB | 16 GB |
+| **Vídeo** | Não precisa (pode rodar sem monitor) | Com suporte a WebGL (efeito de vidro) |
+| **Rede** | Cabo ou Wi-Fi | Cabo ou Wi-Fi |
+
+Consumo típico do photohome em funcionamento: **~40–70 MB de RAM** e CPU praticamente parada (ele só trabalha ao reler o HD, a cada 30 minutos). Uma lista com 100 mil fotos ocupa cerca de 10–20 MB.
+
+> 💡 **Com 1 GB de RAM:** a **instalação** (download das dependências e compilação) é o momento mais pesado e pode usar 300–500 MB por um ou dois minutos. Se a máquina já roda outros serviços, crie 1 GB de *swap* antes de instalar:
+>
+> ```bash
+> sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile
+> sudo mkswap /swapfile && sudo swapon /swapfile
+> echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+> ```
+>
+> Nessa configuração, prefira **não** usar a mesma máquina como tela (seção 9): o navegador sozinho pode passar de 400 MB. Deixe-a só como servidor e abra a foto na TV, tablet ou outro PC.
+
 ---
 
 ## 1. Por que usar um HD só para fotos
