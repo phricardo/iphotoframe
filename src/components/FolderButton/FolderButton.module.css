@@ -1,0 +1,68 @@
+.wrap {
+  position: fixed;
+  top: var(--edge);
+  right: var(--edge);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  transition: opacity var(--duration-medium) var(--ease-out);
+}
+
+/* Auto-hide when idle; hover / keyboard focus keep it visible. No transform: the glass samples the backdrop by position. */
+.hidden:not(:hover):not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* No transforms here: the glass samples the backdrop by its on-screen position. */
+.button {
+  transition: filter var(--duration-fast) var(--ease-out);
+}
+
+.button:active {
+  filter: brightness(0.92);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5) var(--space-3) var(--space-4);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-shadow: var(--glass-text-shadow);
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  filter: drop-shadow(0 1px 2px var(--glass-icon-shadow));
+}
+
+.label {
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caption {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-muted);
+  text-shadow: var(--text-shadow);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.wrap:hover .caption,
+.wrap:focus-within .caption {
+  opacity: 1;
+  transform: none;
+}

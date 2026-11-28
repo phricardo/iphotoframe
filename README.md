@@ -1,0 +1,604 @@
+# 📸 photohome
+
+**Uma foto por dia, sorteada do seu HD de fotos, em tela cheia** — com data e hora em efeito *Liquid Glass*.
+
+- Lê um HD (ou pasta) inteiro, com todas as subpastas.
+- Não repete fotos dentro da semana, do mês, do trimestre ou do ano — o sistema decide sozinho pela quantidade de fotos.
+- Fotos novas copiadas para o HD entram no sorteio automaticamente.
+- Funciona em qualquer navegador da rede: PC, celular, Smart TV ou um porta-retrato digital.
+
+---
+
+## Instalando no Linux (Debian), passo a passo
+
+Este guia leva você do zero até uma tela mostrando **uma foto diferente por dia**, tirada de um HD cheio de fotos — tudo configurado pelo terminal, sem precisar saber Linux.
+
+> ⏱️ Tempo estimado: 30 a 60 minutos.
+> 💡 Leia cada passo inteiro antes de digitar os comandos.
+
+---
+
+## Sumário
+
+0. [O que você vai ter no final](#0-o-que-você-vai-ter-no-final)
+1. [Por que usar um HD só para fotos](#1-por-que-usar-um-hd-só-para-fotos)
+2. [Primeiros passos no terminal](#2-primeiros-passos-no-terminal)
+3. [Atualizar o Debian e instalar ferramentas](#3-atualizar-o-debian-e-instalar-ferramentas)
+4. [Instalar o Node.js](#4-instalar-o-nodejs)
+5. [Baixar o projeto do GitHub](#5-baixar-o-projeto-do-github)
+6. [Preparar o HD de fotos](#6-preparar-o-hd-de-fotos)
+7. [Instalar o photohome](#7-instalar-o-photohome)
+8. [Abrir no navegador](#8-abrir-no-navegador)
+9. [(Opcional) Transformar em porta-retrato digital](#9-opcional-transformar-em-porta-retrato-digital)
+10. [Adicionando fotos novas](#10-adicionando-fotos-novas)
+11. [Comandos do dia a dia](#11-comandos-do-dia-a-dia)
+12. [Problemas comuns](#12-problemas-comuns)
+13. [Como o sorteio das fotos funciona](#13-como-o-sorteio-das-fotos-funciona)
+
+---
+
+## 0. O que você vai ter no final
+
+- Um computador com Linux que, ao ligar, **sobe sozinho** o photohome.
+- Um **HD de fotos** que é lido automaticamente — inclusive todas as subpastas.
+- Uma página (`http://IP-da-máquina:8080`) que mostra a foto do dia em tela cheia, com data e hora, acessível do próprio computador, do celular ou da TV na mesma rede.
+- Fotos novas copiadas para o HD **entram no sorteio sozinhas**.
+
+### Do que você precisa
+
+| Item | Observação |
+|---|---|
+| Um computador com **Debian 12** (ou Ubuntu / Raspberry Pi OS) | Pode ser um PC antigo, um mini-PC ou um Raspberry Pi 4/5 |
+| Um **HD externo** (USB) ou um **HD interno dedicado** | Veja a seção 1 |
+| Internet | Só durante a instalação |
+| Um usuário com permissão de `sudo` | Normalmente o usuário que você criou ao instalar o Debian |
+
+---
+
+## 1. Por que usar um HD só para fotos
+
+O photohome **relê o HD a cada 30 minutos**. Isso significa que tudo o que você colocar nele vira parte do sorteio, sem precisar mexer em nada no sistema. Por isso a recomendação é: **um HD (externo ou interno) dedicado apenas às fotos**.
+
+**Vantagens:**
+
+- ✅ **Fotos novas entram sozinhas** — copiou para o HD, no dia seguinte já podem aparecer.
+- ✅ **Organize como quiser** — `2023/Natal`, `Viagens/Praia`, `Família`… todas as subpastas são lidas.
+- ✅ **Nada de lixo no sorteio** — se o HD tivesse o sistema ou outros arquivos, ícones, prints e imagens de programas poderiam aparecer na tela.
+- ✅ **Fácil de alimentar** — um HD externo pode ser desconectado, levado ao PC, receber fotos e voltar.
+- ✅ **Seguro** — se o sistema der problema, as fotos continuam intactas no HD.
+
+### Qual formato (sistema de arquivos) usar no HD?
+
+| Situação | Formato recomendado |
+|---|---|
+| O HD vai ficar **sempre** ligado no Linux | **ext4** (mais rápido e estável no Linux) |
+| Você vai **tirar o HD** e plugar no Windows/Mac para copiar fotos | **exFAT** (funciona em Windows, Mac e Linux) |
+| O HD já tem fotos e está em **NTFS** (padrão do Windows) | Pode usar como está — sem formatar |
+
+### Quais fotos são aceitas?
+
+`.jpg` `.jpeg` `.png` `.webp` `.gif` `.avif` `.bmp`
+
+> ⚠️ **HEIC** (padrão do iPhone) e arquivos **RAW** de câmera (`.CR2`, `.NEF`, `.ARW`…) **não** são exibidos pelos navegadores. No iPhone, vá em *Ajustes → Câmera → Formatos → Mais Compatível*, ou converta as fotos para JPG antes de copiar.
+
+> ℹ️ Arquivos e pastas ocultos (que começam com `.`), `lost+found`, `$RECYCLE.BIN` e `System Volume Information` são ignorados automaticamente.
+
+---
+
+## 2. Primeiros passos no terminal
+
+O **terminal** é a janela onde digitamos comandos.
+
+- **Abrir:** no Debian com interface gráfica, procure por *Terminal* no menu (ou `Ctrl` + `Alt` + `T`).
+- **Colar** no terminal: `Ctrl` + `Shift` + `V` (o `Ctrl` + `V` comum não funciona).
+- **Completar nomes** de pastas: digite o começo e aperte `Tab`.
+- **Cancelar** um comando travado: `Ctrl` + `C`.
+
+### Como ler os blocos deste tutorial
+
+```bash
+sudo apt update
+```
+
+- Copie **uma linha por vez** (ou o bloco inteiro, se estiver dito) e aperte `Enter`.
+- **`sudo`** na frente = "executar como administrador". Na primeira vez ele pede **a sua senha**. Enquanto você digita, **nada aparece na tela** — isso é normal, digite e aperte `Enter`.
+- Textos em `MAIÚSCULAS` como `SEU_USUARIO` ou `XXXX-XXXX` devem ser **trocados** pelo seu valor.
+
+### Seu usuário tem `sudo`?
+
+```bash
+sudo whoami
+```
+
+Se aparecer `root`, está tudo certo. Se aparecer *"não está no arquivo sudoers"*, rode:
+
+```bash
+su -
+usermod -aG sudo SEU_USUARIO
+exit
+```
+
+…e depois **saia da sessão e entre de novo** (ou reinicie).
+
+---
+
+## 3. Atualizar o Debian e instalar ferramentas
+
+```bash
+sudo apt update
+sudo apt upgrade -y
+sudo apt install -y curl git exfatprogs ntfs-3g
+```
+
+O que cada coisa faz:
+
+| Pacote | Para quê |
+|---|---|
+| `curl` | Baixar o instalador do Node.js |
+| `git` | Baixar o projeto do GitHub (e atualizar depois) |
+| `exfatprogs` | Suporte a HDs em exFAT |
+| `ntfs-3g` | Suporte a HDs em NTFS (Windows) |
+
+---
+
+## 4. Instalar o Node.js
+
+O photohome roda com **Node.js 18 ou mais novo**. Vamos instalar a versão 20:
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt install -y nodejs
+```
+
+Confira:
+
+```bash
+node -v
+npm -v
+```
+
+Deve aparecer algo como `v20.x.x` e `10.x.x`. ✅
+
+---
+
+## 5. Baixar o projeto do GitHub
+
+Vamos baixar o photohome direto do GitHub para a pasta **`/opt/photohome`**:
+
+```bash
+sudo git clone https://github.com/phricardo/photohome.git /opt/photohome
+```
+
+Agora faça seu usuário ser o dono da pasta e entre nela:
+
+```bash
+sudo chown -R $USER:$USER /opt/photohome
+cd /opt/photohome
+ls
+```
+
+Você deve ver arquivos como `package.json`, `server`, `deploy`, `src`… ✅
+
+> 💡 Mais tarde, para **atualizar** para a versão mais nova, basta `git pull` dentro dessa pasta (veja a seção 11).
+
+---
+
+## 6. Preparar o HD de fotos
+
+Aqui vamos fazer o HD **montar sempre no mesmo lugar** (`/media/fotos`), automaticamente, toda vez que o computador ligar.
+
+### 6.1 Descobrir qual é o HD
+
+Plugue o HD e rode:
+
+```bash
+lsblk -f
+```
+
+Exemplo de saída:
+
+```
+NAME   FSTYPE LABEL  UUID                                 MOUNTPOINTS
+sda
+├─sda1 vfat          3C1A-55F2                            /boot/efi
+└─sda2 ext4          9b1f...                              /
+sdb
+└─sdb1 exfat  FOTOS  64A1-9F2C                            /media/pedro/FOTOS
+```
+
+Como identificar o HD de fotos:
+
+- `sda` geralmente é o disco do **sistema** (tem `/` em MOUNTPOINTS). **Não mexa nele.**
+- O HD de fotos é outro — no exemplo, **`sdb`**, com a partição **`sdb1`**.
+- Confira pelo **tamanho** com `lsblk` (sem o `-f`) e pela **LABEL** (nome).
+
+> 📝 Anote: a partição (ex.: `sdb1`), o **FSTYPE** (ex.: `exfat`) e o **UUID** (ex.: `64A1-9F2C`).
+
+Se o HD foi montado automaticamente pela interface gráfica (aparece algo em `/media/SEU_USUARIO/...`), desmonte antes de continuar:
+
+```bash
+sudo umount /dev/sdb1
+```
+
+### 6.2 (Opcional) Formatar o HD
+
+> 🛑 **ATENÇÃO: FORMATAR APAGA TUDO O QUE ESTÁ NO HD.**
+> Pule este passo se o HD já tem fotos que você quer manter.
+> Confira **três vezes** que `sdb` é o HD certo — formatar o disco errado apaga o sistema.
+
+**HD novo/vazio, que vai ficar sempre no Linux (ext4):**
+
+```bash
+sudo parted /dev/sdb --script mklabel gpt mkpart fotos ext4 0% 100%
+sudo mkfs.ext4 -L FOTOS /dev/sdb1
+```
+
+**HD que você vai alternar com Windows/Mac (exFAT):**
+
+```bash
+sudo parted /dev/sdb --script mklabel gpt mkpart fotos 0% 100%
+sudo mkfs.exfat -L FOTOS /dev/sdb1
+```
+
+Depois rode `lsblk -f` de novo e anote o **novo UUID**.
+
+### 6.3 Criar a pasta onde o HD vai aparecer
+
+```bash
+sudo mkdir -p /media/fotos
+```
+
+### 6.4 Montar automaticamente no boot (`/etc/fstab`)
+
+Pegue o UUID exato:
+
+```bash
+sudo blkid /dev/sdb1
+```
+
+Descubra o número do seu usuário (normalmente `1000`):
+
+```bash
+id -u
+id -g
+```
+
+Abra o arquivo de montagens:
+
+```bash
+sudo nano /etc/fstab
+```
+
+Vá até o **final** do arquivo e adicione **uma** linha, conforme o formato do seu HD (troque o UUID e, se precisar, o `1000`):
+
+**ext4:**
+
+```
+UUID=SEU-UUID  /media/fotos  ext4   defaults,nofail,x-systemd.device-timeout=10s  0  2
+```
+
+**exFAT:**
+
+```
+UUID=SEU-UUID  /media/fotos  exfat  defaults,nofail,uid=1000,gid=1000,umask=022,x-systemd.device-timeout=10s  0  0
+```
+
+**NTFS:**
+
+```
+UUID=SEU-UUID  /media/fotos  ntfs-3g  defaults,nofail,uid=1000,gid=1000,umask=022,x-systemd.device-timeout=10s  0  0
+```
+
+Salve com `Ctrl` + `O`, `Enter`, e saia com `Ctrl` + `X`.
+
+> 💡 **O que é `nofail`?** Se o HD estiver desconectado, o computador liga normalmente em vez de travar no boot.
+
+### 6.5 Testar a montagem
+
+```bash
+sudo systemctl daemon-reload
+sudo mount -a
+ls /media/fotos
+```
+
+Se aparecerem suas pastas/fotos (ou nada, se o HD é novo), funcionou. ✅
+Se aparecer erro, **revise a linha do fstab** antes de reiniciar.
+
+### 6.6 Permissões (só para ext4)
+
+Em ext4, deixe seu usuário ser o dono das fotos:
+
+```bash
+sudo chown -R $USER:$USER /media/fotos
+```
+
+(Em exFAT e NTFS isso já foi resolvido pelo `uid=1000,gid=1000` no fstab.)
+
+### 6.7 Teste final: reinicie
+
+```bash
+sudo reboot
+```
+
+Depois de ligar, confira:
+
+```bash
+ls /media/fotos
+```
+
+---
+
+## 7. Instalar o photohome
+
+Entre na pasta do projeto e rode o instalador, informando **a pasta das fotos** e (opcional) **a porta**:
+
+```bash
+cd /opt/photohome
+sudo bash deploy/install.sh /media/fotos 8080
+```
+
+> 💡 Quer usar só uma pasta dentro do HD? Passe o caminho completo, **entre aspas** se tiver espaços:
+> `sudo bash deploy/install.sh "/media/fotos/Fotos de Família"`
+
+O instalador vai:
+
+1. Verificar se o Node.js está instalado.
+2. Baixar as dependências e compilar o app (pode levar alguns minutos — normal, principalmente no Raspberry Pi).
+3. Criar o serviço **`foto-do-dia`**, que liga sozinho junto com o computador.
+4. Mostrar o endereço para acessar:
+
+```
+Pronto! Foto do Dia rodando:
+  http://localhost:8080
+  http://192.168.0.42:8080  (outros aparelhos da rede)
+```
+
+Confira se ele encontrou as fotos:
+
+```bash
+journalctl -u foto-do-dia -n 20
+```
+
+Procure uma linha assim:
+
+```
+[scan] 1234 fotos em /media/fotos (850 ms)
+```
+
+✅ Se o número de fotos estiver certo, está tudo funcionando!
+
+---
+
+## 8. Abrir no navegador
+
+- **No próprio computador:** `http://localhost:8080`
+- **No celular, outro PC ou Smart TV** (na mesma rede Wi-Fi/cabo): `http://IP-DO-LINUX:8080`
+
+Para descobrir o IP:
+
+```bash
+hostname -I
+```
+
+(é o primeiro número, ex.: `192.168.0.42`)
+
+### Não abre em outros aparelhos? Libere no firewall
+
+Se você usa o `ufw`:
+
+```bash
+sudo ufw allow 8080/tcp
+```
+
+> 💡 **Dica:** configure no seu roteador um **IP fixo** (reserva de DHCP) para o computador do photohome, assim o endereço nunca muda.
+
+---
+
+## 9. (Opcional) Transformar em porta-retrato digital
+
+Para o próprio computador ligar já mostrando a foto em tela cheia, como um porta-retrato.
+
+> Requer o Debian **com interface gráfica** (GNOME, XFCE, LXDE…). No Raspberry Pi OS Desktop também funciona.
+
+### 9.1 Instalar o navegador
+
+```bash
+sudo apt install -y chromium
+```
+
+### 9.2 Abrir o photohome automaticamente ao entrar na sessão
+
+```bash
+mkdir -p ~/.config/autostart
+nano ~/.config/autostart/foto-do-dia.desktop
+```
+
+Cole:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Foto do Dia
+Exec=sh -c "sleep 10; chromium --kiosk --noerrdialogs --disable-infobars --password-store=basic --check-for-update-interval=31536000 http://localhost:8080"
+X-GNOME-Autostart-enabled=true
+```
+
+Salve (`Ctrl` + `O`, `Enter`, `Ctrl` + `X`).
+O `sleep 10` dá tempo do serviço subir antes do navegador abrir.
+
+> Para sair do modo quiosque: `Alt` + `F4`.
+
+### 9.3 Login automático (sem pedir senha ao ligar)
+
+**GNOME** (padrão do Debian):
+
+```bash
+sudo nano /etc/gdm3/daemon.conf
+```
+
+Na seção `[daemon]`, deixe assim (trocando o usuário):
+
+```ini
+[daemon]
+AutomaticLoginEnable = true
+AutomaticLogin = SEU_USUARIO
+```
+
+**XFCE / LXDE / Raspberry Pi OS** (LightDM):
+
+```bash
+sudo nano /etc/lightdm/lightdm.conf
+```
+
+Na seção `[Seat:*]`:
+
+```ini
+[Seat:*]
+autologin-user=SEU_USUARIO
+```
+
+> No Raspberry Pi OS também dá pelo `sudo raspi-config` → *System Options* → *Boot / Auto Login* → *Desktop Autologin*.
+
+### 9.4 Não deixar a tela apagar
+
+**GNOME:**
+
+```bash
+gsettings set org.gnome.desktop.session idle-delay 0
+gsettings set org.gnome.desktop.screensaver lock-enabled false
+gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing'
+```
+
+**XFCE / LXDE (X11):** adicione ao autostart outro arquivo `~/.config/autostart/sem-descanso.desktop`:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Sem descanso de tela
+Exec=sh -c "xset s off; xset -dpms; xset s noblank"
+```
+
+Reinicie (`sudo reboot`) e o computador deve ligar direto na foto do dia. 🖼️
+
+---
+
+## 10. Adicionando fotos novas
+
+É só **copiar fotos para o HD** — do jeito que for mais prático:
+
+| Jeito | Como |
+|---|---|
+| **Direto no Linux** | Plugue um pendrive/cartão e copie para `/media/fotos` pelo gerenciador de arquivos |
+| **Pela rede (do Windows)** | `scp -r .\MinhasFotos SEU_USUARIO@IP_DO_LINUX:/media/fotos/` |
+| **HD externo no PC** | Desligue o computador (ou `sudo umount /media/fotos`), plugue o HD no PC, copie, e devolva |
+
+### Quando as fotos novas aparecem?
+
+1. O servidor **relê o HD a cada 30 minutos**.
+2. Para a foto **não trocar no meio do dia**, a tela só adota a lista nova **na virada do dia**.
+
+Ou seja: copiou hoje → **a partir de amanhã** elas participam do sorteio.
+
+Quer forçar agora?
+
+```bash
+sudo systemctl restart foto-do-dia
+```
+
+…e recarregue a página (`F5`). (Isso pode mudar a foto de hoje, porque a quantidade de fotos mudou.)
+
+> 💡 **Organização sugerida:** `/media/fotos/2024/Natal`, `/media/fotos/Viagens/Praia 2023`… Use as pastas que quiser — todas são lidas.
+
+---
+
+## 11. Comandos do dia a dia
+
+| Quero… | Comando |
+|---|---|
+| Ver se está rodando | `systemctl status foto-do-dia` |
+| Ver os logs ao vivo | `journalctl -u foto-do-dia -f` (sair: `Ctrl`+`C`) |
+| Reiniciar | `sudo systemctl restart foto-do-dia` |
+| Parar | `sudo systemctl stop foto-do-dia` |
+| Iniciar | `sudo systemctl start foto-do-dia` |
+| **Trocar a pasta/HD** | `cd /opt/photohome && sudo bash deploy/install.sh /novo/caminho` |
+| **Trocar a porta** | `cd /opt/photohome && sudo bash deploy/install.sh /media/fotos 9090` |
+| **Atualizar o app** | `cd /opt/photohome && git pull && sudo bash deploy/install.sh /media/fotos` |
+| Desinstalar | `sudo systemctl disable --now foto-do-dia && sudo rm /etc/systemd/system/foto-do-dia.service && sudo rm -rf /opt/photohome` |
+
+> Desinstalar **não apaga** nenhuma foto do HD.
+
+---
+
+## 12. Problemas comuns
+
+| Sintoma | Causa provável | Solução |
+|---|---|---|
+| Página não abre (`localhost:8080`) | Serviço parado ou com erro | `systemctl status foto-do-dia` e `journalctl -u foto-do-dia -n 50` |
+| Abre no Linux, mas não no celular/TV | Firewall ou rede diferente | `sudo ufw allow 8080/tcp`; confira se estão na mesma rede e o IP com `hostname -I` |
+| Log mostra `0 fotos` | HD não montado ou pasta errada | `ls /media/fotos`; se vazio, `sudo mount -a`; confira o caminho passado ao instalador |
+| `Pasta não encontrada` no log | HD não estava conectado no boot | Conecte o HD e rode `sudo mount -a && sudo systemctl restart foto-do-dia` |
+| `não consegui ler ... EACCES` / permissão negada | Dono das fotos é outro usuário | ext4: `sudo chown -R $USER:$USER /media/fotos`; exFAT/NTFS: confira `uid`/`gid` no fstab |
+| HD não monta sozinho ao ligar | Erro na linha do fstab | `sudo mount -a` mostra o erro; revise UUID e tipo (`sudo blkid`) |
+| Instalador: `Node.js não encontrado` | Node não instalado | Refaça a seção 4 |
+| Instalador: `Permission denied` | Script sem permissão de execução | Use `sudo bash deploy/install.sh ...` |
+| Erro `EADDRINUSE` no log | Porta já usada por outro programa | Veja quem usa com `sudo ss -ltnp \| grep 8080` ou instale com outra porta |
+| Uma foto não aparece / tela fica sem foto | Formato não suportado (HEIC, RAW) ou arquivo corrompido | Converta para JPG |
+| A foto não mudou de um dia para o outro | Página aberta há dias sem internet/rede com o servidor | Recarregue a página (`F5`); no quiosque, reinicie o computador |
+| Página "App não compilado" | Build não foi feito | `cd /opt/photohome && npm run build && sudo systemctl restart foto-do-dia` |
+
+---
+
+## 13. Como o sorteio das fotos funciona
+
+O sistema decide sozinho, pela **quantidade de fotos**, por quanto tempo **nenhuma foto se repete**:
+
+| Fotos no HD | Não repete durante… | Exemplo |
+|---|---|---|
+| menos de 7 | o número de dias igual à quantidade de fotos | 5 fotos → ciclo de 5 dias |
+| 7 a 29 | **uma semana** | cada semana tem 7 fotos diferentes |
+| 30 a 89 | **um mês** | cada mês, uma foto diferente por dia |
+| 90 a 364 | **um trimestre** | 3 meses sem repetir |
+| 365 ou mais | **um ano inteiro** | só repete no ano seguinte, em outro dia |
+
+- A cada novo ciclo, a **ordem é sorteada de novo**.
+- Se houver **mais fotos do que dias** no ciclo, cada ciclo sorteia um **grupo diferente** — com o tempo, todas aparecem.
+- A foto do dia é a **mesma em todos os aparelhos** (TV, celular, PC) e **troca sozinha à meia-noite**.
+
+---
+
+Pronto! Agora é só ir enchendo o HD de memórias. 📷✨
+
+---
+
+## Para desenvolvedores
+
+### Rodar manualmente
+
+```bash
+npm install
+npm run build
+npm start -- --dir /caminho/das/fotos --port 8080
+```
+
+Opções do servidor ([server/index.mjs](server/index.mjs)):
+
+| Opção | Variável de ambiente | Padrão | Descrição |
+|---|---|---|---|
+| `--dir` | `PHOTOS_DIR` | — (obrigatório) | Pasta das fotos (lida recursivamente) |
+| `--port` | `PORT` | `8080` | Porta HTTP |
+| `--host` | `HOST` | `0.0.0.0` | Interface de rede |
+| `--rescan` | `RESCAN_MINUTES` | `30` | Minutos entre varreduras do disco (`0` desliga) |
+
+### Desenvolvimento
+
+```bash
+npm start -- --dir /caminho/das/fotos   # API de fotos na porta 8080
+npm run dev                             # Vite com proxy para /api e /photos
+```
+
+Sem o servidor, o app cai no modo navegador: o usuário escolhe a pasta pelo botão (lembrada só no Chrome/Edge).
+
+### Stack
+
+React + Vite + TypeScript, CSS Modules por componente, tokens em `src/styles/global.css`, fonte Montserrat (Google Fonts).
+O efeito Liquid Glass (WebGL com refração, dispersão RGB e aberração guiada pelo ponteiro, com fallback em CSS) está em `src/components/LiquidGlass/` e documentado como skill em `.claude/skills/liquid-glass/SKILL.md`.
