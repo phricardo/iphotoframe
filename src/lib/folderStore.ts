@@ -63,8 +63,12 @@ export async function loadServerFolder(): Promise<ImageFolder | null> {
   return null;
 }
 
-const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
-const byName = (a: ImageEntry, b: ImageEntry) => collator.compare(a.name, b.name);
+// Safari 9 (iPad 2) has no Intl: fall back to plain string order instead of crashing at load.
+const compareNames: (a: string, b: string) => number =
+  typeof Intl !== 'undefined' && Intl.Collator
+    ? new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' }).compare
+    : (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const byName = (a: ImageEntry, b: ImageEntry) => compareNames(a.name, b.name);
 
 export const supportsDirectoryPicker = (): boolean =>
   typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';

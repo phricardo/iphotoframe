@@ -42,6 +42,12 @@ const SETTLE = 0.002;
 const LIGHT_ABOVE = 0.4;
 const DARK_BELOW = 0.3;
 
+/** "255 138 61" + alpha → "rgba(255, 138, 61, 0.12)" (comma syntax works on every browser). */
+function tintColor(tint: string, alpha: number): string {
+  const [r = 255, g = 255, b = 255] = tint.trim().split(/[\s,]+/).map(Number);
+  return `rgba(${r}, ${g}, ${b}, ${Math.min(1, Math.max(0, alpha)).toFixed(3)})`;
+}
+
 type Tone = 'dark' | 'light';
 
 export function LiquidGlass({
@@ -116,6 +122,8 @@ export function LiquidGlass({
     el.style.setProperty('--glass-mx', `${(a.px * 100).toFixed(2)}%`);
     el.style.setProperty('--glass-my', `${(a.py * 100).toFixed(2)}%`);
     el.style.setProperty('--glass-glow', a.intensity.toFixed(3));
+    el.style.setProperty('--glass-glow-color', `rgba(255, 255, 255, ${(0.14 * a.intensity).toFixed(4)})`);
+    el.style.setProperty('--glass-glow-color-light', `rgba(255, 255, 255, ${(0.18 * a.intensity).toFixed(4)})`);
   }, []);
 
   /** One rAF at a time; keeps going only while the effect is still easing. */
@@ -188,11 +196,12 @@ export function LiquidGlass({
       draw();
       measureTone();
     };
-    const ro = new ResizeObserver(onGeometry);
-    ro.observe(el);
+    // ResizeObserver is missing on Safari < 13.1; the window resize listener still covers rotation.
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onGeometry) : null;
+    ro?.observe(el);
     window.addEventListener('resize', onGeometry);
     return () => {
-      ro.disconnect();
+      ro?.disconnect();
       window.removeEventListener('resize', onGeometry);
     };
   }, [draw, measureTone]);
@@ -238,11 +247,15 @@ export function LiquidGlass({
     };
   }, [pointerEnabled, schedule, draw]);
 
+  // Ready-made rgba() colours: Safari < 12 (iPad 2) cannot parse `rgb(var(--tint) / alpha)`.
   const vars = {
     '--glass-radius': `${radius}px`,
     '--glass-tint': tint,
     '--glass-opacity': opacity,
     '--glass-blur': `${blur}px`,
+    '--glass-bg': tintColor(tint, opacity),
+    '--glass-bg-light': tintColor(tint, opacity + 0.08),
+    '--glass-bg-fallback': tintColor(tint, opacity + 0.1),
     ...style,
   } as CSSProperties;
 

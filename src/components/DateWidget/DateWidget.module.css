@@ -62,3 +62,14 @@
     font-size: var(--fs-lg);
   }
 }
+
+/* Safari < 14.1 (iPad 2): no flex gap — same spacing with margins (class set by src/lib/compat.ts). */
+:global(.no-flex-gap) .inner > * + * {
+  margin-top: var(--space-2);
+}
+:global(.no-flex-gap) .row > * + * {
+  margin-left: var(--space-4);
+}
+:global(.no-flex-gap) .monthYear > * + * {
+  margin-top: var(--space-1);
+}

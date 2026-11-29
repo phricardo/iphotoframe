@@ -5,7 +5,10 @@
 - Lê um HD (ou pasta) inteiro, com todas as subpastas.
 - Não repete fotos dentro da semana, do mês, do trimestre ou do ano — o sistema decide sozinho pela quantidade de fotos.
 - Fotos novas copiadas para o HD entram no sorteio automaticamente.
-- Funciona em qualquer navegador da rede: PC, celular, Smart TV ou um porta-retrato digital.
+- **Enquadramento inteligente:** encontra os rostos e não corta cabeças; fotos guardadas **deitadas são giradas** sozinhas; quando a foto e a tela têm orientações diferentes (foto em pé na TV, foto deitada no celular), ela aparece **inteira**, centralizada, sobre uma cópia desfocada.
+- Funciona em qualquer navegador da rede: PC, celular, Smart TV, porta-retrato digital — até iPad 2 (Safari 9).
+
+> 🔎 Uma foto ficou estranha? Abra a página com `?debug=focus` no fim do endereço para ver os rostos encontrados e o enquadramento escolhido.
 
 ---
 
@@ -446,6 +449,16 @@ sudo ufw allow 8080/tcp
 
 > 💡 **Dica:** configure no seu roteador um **IP fixo** (reserva de DHCP) para o computador do photohome, assim o endereço nunca muda.
 
+### iPad antigo, tablets e TVs velhas
+
+O photohome também abre em navegadores antigos — até o **Safari 9 do iPad 2 (iOS 9.3)**. É só abrir o mesmo endereço (`http://IP-DO-LINUX:8080`): o navegador antigo recebe automaticamente uma versão compatível do app, e os modernos continuam com a versão normal.
+
+No aparelho antigo:
+
+- A foto, o enquadramento automático, a data e a hora funcionam iguais.
+- O brilho do vidro que segue o dedo/mouse não aparece (o iPad 2 não tem esse tipo de evento) — o resto do efeito de vidro funciona.
+- Para usar como porta-retrato, adicione à tela inicial: no Safari, botão **Compartilhar → Adicionar à Tela de Início**, e desative o bloqueio automático em *Ajustes → Geral → Bloqueio Automático → Nunca*.
+
 ---
 
 ## 9. (Opcional) Transformar em porta-retrato digital
@@ -685,6 +698,30 @@ A pasta é lida só quando o `npm run dev` sobe: para **trocar de pasta**, edite
 Sem `PHOTOS_DIR` (ou com uma pasta que não existe), o app fica no modo navegador: o usuário escolhe a pasta pelo botão (lembrada só no Chrome/Edge).
 
 A lógica de varredura e das rotas fica em [server/photoLibrary.mjs](server/photoLibrary.mjs) e é a mesma usada pelo `npm start` em produção.
+
+### Navegadores antigos (iPad 2 / Safari 9)
+
+O build gera **dois bundles** com [`@vitejs/plugin-legacy`](https://github.com/vitejs/vite/tree/main/packages/plugin-legacy): o moderno (`<script type="module">`) e um legado (`nomodule`, transpilado pelo Babel com polyfills core-js + `whatwg-fetch`). Cada navegador baixa só o seu.
+
+> ⚠️ O `npm run dev` serve só ES modules — **o Safari 9 não abre o dev**. Para testar no iPad, use o build:
+>
+> ```bash
+> npm run serve        # build + preview com a API de fotos, em http://IP:4173
+> ```
+
+O que não tem polyfill foi resolvido no código, sempre preservando o comportamento moderno:
+
+| Falta no Safari 9 | Solução |
+|---|---|
+| `Intl` | Datas por tabela pt-BR ([dateFormat.ts](src/lib/dateFormat.ts)); `Intl.Collator` só se existir |
+| `img.decode()` | `onload` como alternativa ([Backdrop.tsx](src/components/Backdrop/Backdrop.tsx)) |
+| `object-fit` | Fundo com `background-size: cover` + `background-position` (mesma conta) |
+| `gap` em flexbox | Margens, só quando `<html class="no-flex-gap">` ([compat.ts](src/lib/compat.ts)) |
+| `clamp()`, `min()`, grid | `@supports` / declaração de fallback antes da moderna |
+| `rgb(r g b / a)` | Cores em `rgba(r, g, b, a)`; as do vidro calculadas no JS |
+| `ResizeObserver`, pointer events, `matchMedia().addEventListener` | Usados só se existirem (`resize`, `touchstart`, `addListener`) |
+
+`build.cssTarget` (`safari9`) faz o esbuild converter `inset` e prefixos no CSS final.
 
 ### Stack
 

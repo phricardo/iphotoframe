@@ -27,3 +27,21 @@ desktop.ini
 
 # Claude Code: configurações pessoais (a skill em .claude/skills sobe)
 .claude/settings.local.json
+
+# Fotos pessoais: nunca versionar imagens (o app lê as fotos do HD, não do repositório)
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.webp
+*.heic
+*.heif
+*.avif
+*.bmp
+*.tif
+*.tiff
+*.dng
+*.cr2
+*.nef
+*.arw
+*.raw

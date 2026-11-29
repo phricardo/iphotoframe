@@ -19,14 +19,14 @@
   /* Colors */
   --color-bg: #0b0b10;
   --color-text: #ffffff;
-  --color-text-muted: rgb(255 255 255 / 0.78);
+  --color-text-muted: rgba(255, 255, 255, 0.78);
   --color-accent: #ff8a3d;
   --color-danger: #ffb4a8;
   --color-focus: #ffd29a;
-  --text-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 2px 18px rgb(0 0 0 / 0.25);
+  --text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 18px rgba(0, 0, 0, 0.25);
   --color-text-on-light: #111318;
-  --color-text-muted-on-light: rgb(17 19 24 / 0.72);
-  --text-shadow-on-light: 0 1px 1px rgb(255 255 255 / 0.35);
+  --color-text-muted-on-light: rgba(17, 19, 24, 0.72);
+  --text-shadow-on-light: 0 1px 1px rgba(255, 255, 255, 0.35);
 
   /* Spacing */
   --space-1: 4px;
@@ -46,7 +46,7 @@
   --radius-pill: 999px;
 
   /* Elevation */
-  --shadow-glass: 0 10px 30px -8px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.18);
+  --shadow-glass: 0 10px 30px -8px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.18);
 
   /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -55,6 +55,14 @@
   --duration-slow: 1200ms;
 
   color-scheme: dark;
+}
+
+/* Safari < 11.1 (iPad 2): no clamp() — a var() holding it would resolve to nothing. */
+@supports not (width: clamp(1px, 1px, 1px)) {
+  :root {
+    --fs-display: 5rem;
+    --edge: 32px;
+  }
 }
 
 *,

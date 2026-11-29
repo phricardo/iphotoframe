@@ -11,11 +11,40 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* Background instead of <img> + object-fit: same cover math, and works on Safari < 10. */
+  background-repeat: no-repeat;
+  background-size: cover;
   /* Overridden per photo by the automatic framing (src/lib/focus.ts). */
-  object-position: 50% 33%;
+  background-position: 50% 33%;
   user-select: none;
   animation: fadeIn var(--duration-slow) var(--ease-out) both;
+}
+
+/* ---------- Letterbox: photo orientation differs from the screen ---------- */
+
+.letterbox {
+  background: none;
+}
+
+/* Tiny pre-blurred copy (src/lib/prepare.ts) stretched over the screen; the upscaling smooths it. */
+.blur,
+.whole {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-repeat: no-repeat;
+  background-position: 50% 50%;
+}
+
+.blur {
+  background-size: cover;
+}
+
+/* The whole photo, centred, at its own proportions. */
+.whole {
+  background-size: contain;
 }
 
 /* Subtle darkening at the bottom-left so the date stays readable on bright photos. */
@@ -23,7 +52,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(120% 80% at 0% 100%, rgb(0 0 0 / 0.35), transparent 55%);
+  background: radial-gradient(120% 80% at 0% 100%, rgba(0, 0, 0, 0.35), transparent 55%);
 }
 
 @keyframes fadeIn {

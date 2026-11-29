@@ -1,8 +1,22 @@
-const LOCALE = 'pt-BR';
+// Fixed pt-BR tables instead of Intl.DateTimeFormat: Safari 9 (iPad 2) has no Intl,
+// and the output is identical to Intl's pt-BR on every browser.
+const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const MONTHS = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
 
-const weekdayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' });
-const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long' });
-const timeFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
+const pad2 = (n: number) => (n < 10 ? '0' : '') + n;
 
 export interface DateParts {
   weekday: string;
@@ -15,11 +29,11 @@ export interface DateParts {
 
 export function formatDateParts(d: Date): DateParts {
   return {
-    weekday: weekdayFmt.format(d).replace('-feira', ''),
+    weekday: WEEKDAYS[d.getDay()],
     day: String(d.getDate()),
-    month: monthFmt.format(d),
+    month: MONTHS[d.getMonth()],
     year: String(d.getFullYear()),
-    time: timeFmt.format(d),
+    time: `${pad2(d.getHours())}:${pad2(d.getMinutes())}`,
     iso: d.toISOString(),
   };
 }

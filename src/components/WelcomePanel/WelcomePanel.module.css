@@ -2,12 +2,19 @@
   position: fixed;
   inset: 0;
   z-index: 10;
+  /* Flex first: fallback for Safari < 10.1 (no grid); grid wins where supported. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
   display: grid;
   place-items: center;
   padding: var(--space-4);
 }
 
 .panel {
+  /* Fallback for Safari < 11.1 (no min()). */
+  width: 100%;
+  max-width: 560px;
   width: min(560px, 100%);
 }
 
@@ -64,4 +71,15 @@
   .inner {
     padding: var(--space-6) var(--space-4);
   }
+}
+
+/* Safari < 14.1 (iPad 2): no flex gap — same spacing with margins (class set by src/lib/compat.ts). */
+:global(.no-flex-gap) .inner > * + * {
+  margin-top: var(--space-4);
+}
+:global(.no-flex-gap) .inner > .actions {
+  margin-top: calc(var(--space-4) + var(--space-3) - var(--space-3) / 2);
+}
+:global(.no-flex-gap) .actions > * {
+  margin: calc(var(--space-3) / 2);
 }

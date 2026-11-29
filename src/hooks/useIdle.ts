@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
-const EVENTS = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const;
+// touch/mouse too: Safari < 13 (iPad 2) has no pointer events.
+const EVENTS = ['pointermove', 'pointerdown', 'touchstart', 'mousemove', 'keydown', 'wheel'] as const;
 
 /** `true` after `timeoutMs` without pointer / keyboard activity. Starts as active. */
 export function useIdle(timeoutMs = 2500): boolean {
