@@ -1,3 +1,5 @@
+import { coverRect, DEFAULT_FOCUS, type Focus } from './focus';
+
 const SAMPLE_WIDTH = 160;
 
 interface Cached {
@@ -15,10 +17,10 @@ const LINEAR = Array.from({ length: 256 }, (_, i) => {
 });
 
 /** Draws the image cover-fitted to the viewport (same math as the Backdrop) into a tiny canvas. */
-function viewportSample(img: HTMLImageElement): Cached | null {
+function viewportSample(img: HTMLImageElement, focus: Focus): Cached | null {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const key = `${vw}x${vh}`;
+  const key = `${vw}x${vh}@${focus.x},${focus.y}`;
   const hit = cache.get(img);
   if (hit && hit.key === key) return hit;
 
@@ -35,10 +37,8 @@ function viewportSample(img: HTMLImageElement): Cached | null {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
 
-  const s = Math.max(vw / iw, vh / ih) * scale;
-  const dw = iw * s;
-  const dh = ih * s;
-  ctx.drawImage(img, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+  const r = coverRect(iw, ih, vw, vh, focus);
+  ctx.drawImage(img, r.x * scale, r.y * scale, r.w * scale, r.h * scale);
 
   const entry = { key, data: ctx.getImageData(0, 0, cw, ch), scale };
   cache.set(img, entry);
@@ -46,9 +46,9 @@ function viewportSample(img: HTMLImageElement): Cached | null {
 }
 
 /** Average relative luminance (0..1) of the backdrop behind a viewport rect, or null if unavailable. */
-export function regionLuminance(img: HTMLImageElement, rect: DOMRect): number | null {
+export function regionLuminance(img: HTMLImageElement, rect: DOMRect, focus: Focus = DEFAULT_FOCUS): number | null {
   try {
-    const sample = viewportSample(img);
+    const sample = viewportSample(img, focus);
     if (!sample) return null;
     const { data, scale } = sample;
     const x0 = Math.max(0, Math.floor(rect.left * scale));

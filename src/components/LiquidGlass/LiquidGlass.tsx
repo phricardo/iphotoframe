@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useBackdropImage } from '../Backdrop/BackdropContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { DEFAULT_FOCUS } from '../../lib/focus';
 import { regionLuminance } from '../../lib/luminance';
 import { GlassRenderer } from './glassRenderer';
 import styles from './LiquidGlass.module.css';
@@ -62,17 +63,19 @@ export function LiquidGlass({
   const rendererRef = useRef<GlassRenderer | null>(null);
   const [optical, setOptical] = useState(false);
   const [tone, setTone] = useState<Tone>('dark');
-  const image = useBackdropImage();
-  const imageRef = useRef(image);
-  imageRef.current = image;
+  const backdrop = useBackdropImage();
+  const image = backdrop?.image ?? null;
+  const focus = backdrop?.focus ?? DEFAULT_FOCUS;
+  const backdropRef = useRef(backdrop);
+  backdropRef.current = backdrop;
   const reducedMotion = useReducedMotion();
 
   /** Picks dark or light foreground from the backdrop behind this surface. */
   const measureTone = useCallback(() => {
     const el = rootRef.current;
-    const img = imageRef.current;
-    if (!el || !img) return;
-    const lum = regionLuminance(img, el.getBoundingClientRect());
+    const bg = backdropRef.current;
+    if (!el || !bg) return;
+    const lum = regionLuminance(bg.image, el.getBoundingClientRect(), bg.focus);
     if (lum == null) return;
     setTone((prev) => (prev === 'dark' ? (lum > LIGHT_ABOVE ? 'light' : 'dark') : lum < DARK_BELOW ? 'dark' : 'light'));
   }, []);
@@ -169,6 +172,13 @@ export function LiquidGlass({
       setOptical(false);
     }
   }, [image, draw, measureTone]);
+
+  // The photo was re-framed (new photo or new screen shape): keep glass and tone aligned with it.
+  useEffect(() => {
+    rendererRef.current?.setFocus(focus);
+    draw();
+    measureTone();
+  }, [focus, draw, measureTone]);
 
   // Re-render on demand when geometry changes.
   useEffect(() => {

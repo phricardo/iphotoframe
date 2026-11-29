@@ -1,3 +1,4 @@
+import { coverRect, DEFAULT_FOCUS, type Focus } from '../../lib/focus';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
 
 export interface GlassFrame {
@@ -55,6 +56,7 @@ export class GlassRenderer {
   private imgW = 0;
   private imgH = 0;
   private hasImage = false;
+  private focus: Focus = DEFAULT_FOCUS;
 
   constructor(private canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
@@ -123,6 +125,11 @@ export class GlassRenderer {
     this.hasImage = true;
   }
 
+  /** Where the backdrop's cover-crop sits (must match the Backdrop's object-position). */
+  setFocus(focus: Focus): void {
+    this.focus = focus;
+  }
+
   render(f: GlassFrame): void {
     if (!this.hasImage || f.width < 1 || f.height < 1) return;
     const gl = this.gl;
@@ -135,18 +142,14 @@ export class GlassRenderer {
     }
     gl.viewport(0, 0, pw, ph);
 
-    // Same math as CSS `object-fit: cover; object-position: center` on the viewport.
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const s = Math.max(vw / this.imgW, vh / this.imgH);
-    const dw = this.imgW * s;
-    const dh = this.imgH * s;
+    // Same math as the Backdrop's CSS `object-fit: cover` + per-photo `object-position`.
+    const img = coverRect(this.imgW, this.imgH, window.innerWidth, window.innerHeight, this.focus);
 
     const L = this.loc;
     gl.uniform2f(L.u_size, f.width, f.height);
     gl.uniform2f(L.u_origin, f.originX, f.originY);
-    gl.uniform2f(L.u_imgOffset, (vw - dw) / 2, (vh - dh) / 2);
-    gl.uniform2f(L.u_imgSize, dw, dh);
+    gl.uniform2f(L.u_imgOffset, img.x, img.y);
+    gl.uniform2f(L.u_imgSize, img.w, img.h);
     gl.uniform1f(L.u_radius, f.radius);
     gl.uniform1f(L.u_refraction, f.refraction);
     gl.uniform1f(L.u_rgb, f.rgbSplit);

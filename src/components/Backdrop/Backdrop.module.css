@@ -12,7 +12,8 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
+  /* Overridden per photo by the automatic framing (src/lib/focus.ts). */
+  object-position: 50% 33%;
   user-select: none;
   animation: fadeIn var(--duration-slow) var(--ease-out) both;
 }
