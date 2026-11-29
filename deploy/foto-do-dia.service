@@ -15,6 +15,8 @@ ExecStart=/usr/bin/node server/index.mjs --dir /media/hd/fotos --port 8080
 Restart=always
 RestartSec=5
 Environment=NODE_ENV=production
+# Opcional: PHOTOS_EXCLUDE='regex' (gerado pelo install.sh)
+EnvironmentFile=-/etc/foto-do-dia.env
 
 [Install]
 WantedBy=multi-user.target

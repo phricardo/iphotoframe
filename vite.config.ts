@@ -1,20 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { photoApi } from './server/photoLibrary.mjs';
 
-// In development, `npm start -- --dir <fotos>` (port 8080) provides the photo API.
-const api = 'http://localhost:8080';
-
+// Server mode in development: `PHOTOS_DIR=/caminho/das/fotos npm run dev` (or put it in .env.local).
+// The photo API (/api/photos, /photos/*) then runs inside Vite itself — no second process.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), photoApi()],
   css: {
     modules: {
       localsConvention: 'camelCaseOnly',
-    },
-  },
-  server: {
-    proxy: {
-      '/api': api,
-      '/photos': api,
     },
   },
 });

@@ -364,7 +364,29 @@ sudo bash deploy/install.sh /media/fotos 8080
 > 💡 Quer usar só uma pasta dentro do HD? Passe o caminho completo, **entre aspas** se tiver espaços:
 > `sudo bash deploy/install.sh "/media/fotos/Fotos de Família"`
 
-O instalador vai:
+### 7.1 (Opcional) Ignorar cópias e pastas
+
+Se o HD tem **fotos repetidas** ou pastas que não são fotos (por exemplo, cópias com final `_001`, `_002`… e uma pasta `_catalogo` com planilhas), diga ao instalador o que ignorar. Isso é feito com um **terceiro valor**, depois da porta:
+
+```bash
+cd /opt/photohome
+sudo bash deploy/install.sh /media/fotos 8080 '(^|/)_catalogo(/|$)|_\d{3}\.[a-z0-9]+$'
+```
+
+Esse texto é uma *regra de exclusão* (uma "expressão regular"). A do exemplo ignora:
+
+| O quê | Exemplo ignorado | Exemplo mantido |
+|---|---|---|
+| A pasta `_catalogo` (e tudo dentro dela) | `_catalogo/lista.csv` | `2024/Natal/foto.jpg` |
+| Fotos terminadas em `_` + **3 números** | `2011-06-05_124001_001.jpg` | `2011-06-05_124001.jpg`, `sem-data_0001.jpg` |
+
+> ⚠️ **Copie exatamente como está, com as aspas simples (`'`)** — sem elas o terminal estraga a regra.
+> Para usar a regra, a **porta precisa ser informada** (o `8080` antes dela).
+> Maiúsculas e minúsculas tanto faz (`_001.JPG` também é ignorado).
+
+A regra fica salva em `/etc/foto-do-dia.env`. Para **mudar** a regra, rode o instalador de novo com a nova; para **remover**, rode de novo **sem** o terceiro valor.
+
+### 7.2 O que o instalador faz
 
 1. Verificar se o Node.js está instalado.
 2. Baixar as dependências e compilar o app (pode levar alguns minutos — normal, principalmente no Raspberry Pi).
@@ -388,6 +410,14 @@ Procure uma linha assim:
 ```
 [scan] 1234 fotos em /media/fotos (850 ms)
 ```
+
+Se você usou a regra de exclusão (7.1), aparece também:
+
+```
+Excluindo: /(^|\/)_catalogo(\/|$)|_\d{3}\.[a-z0-9]+$/i
+```
+
+…e o número de fotos já vem **sem** as cópias.
 
 ✅ Se o número de fotos estiver certo, está tudo funcionando!
 
@@ -546,8 +576,14 @@ sudo systemctl restart foto-do-dia
 | Iniciar | `sudo systemctl start foto-do-dia` |
 | **Trocar a pasta/HD** | `cd /opt/photohome && sudo bash deploy/install.sh /novo/caminho` |
 | **Trocar a porta** | `cd /opt/photohome && sudo bash deploy/install.sh /media/fotos 9090` |
+| **Mudar/ligar a regra de exclusão** | `cd /opt/photohome && sudo bash deploy/install.sh /media/fotos 8080 'NOVA_REGRA'` |
+| **Desligar a regra de exclusão** | `cd /opt/photohome && sudo bash deploy/install.sh /media/fotos 8080` |
+| Ver a regra em uso | `cat /etc/foto-do-dia.env` |
 | **Atualizar o app** | `cd /opt/photohome && git pull && sudo bash deploy/install.sh /media/fotos` |
-| Desinstalar | `sudo systemctl disable --now foto-do-dia && sudo rm /etc/systemd/system/foto-do-dia.service && sudo rm -rf /opt/photohome` |
+| Desinstalar | `sudo systemctl disable --now foto-do-dia && sudo rm /etc/systemd/system/foto-do-dia.service /etc/foto-do-dia.env && sudo rm -rf /opt/photohome` |
+
+> ⚠️ **O instalador sempre grava a configuração completa.** Se você usa a regra de exclusão (7.1), **repita-a** ao trocar a pasta, a porta ou atualizar o app — senão ela é desligada. Ex.:
+> `git pull && sudo bash deploy/install.sh /media/fotos 8080 '(^|/)_catalogo(/|$)|_\d{3}\.[a-z0-9]+$'`
 
 > Desinstalar **não apaga** nenhuma foto do HD.
 
@@ -565,6 +601,10 @@ sudo systemctl restart foto-do-dia
 | HD não monta sozinho ao ligar | Erro na linha do fstab | `sudo mount -a` mostra o erro; revise UUID e tipo (`sudo blkid`) |
 | Instalador: `Node.js não encontrado` | Node não instalado | Refaça a seção 4 |
 | Instalador: `Permission denied` | Script sem permissão de execução | Use `sudo bash deploy/install.sh ...` |
+| Cópias `_001` voltaram a aparecer | Reinstalou/atualizou sem repetir a regra de exclusão | `cat /etc/foto-do-dia.env`; rode o instalador de novo com a regra (seção 7.1) |
+| Sumiram fotos que deviam aparecer | A regra de exclusão pega mais do que devia | Confira a linha `Excluindo:` em `journalctl -u foto-do-dia -n 20`; ajuste a regra ou reinstale sem ela |
+| `PHOTOS_EXCLUDE inválido, ignorado` no log | Regra digitada errada (ex.: parêntese sem fechar) | Copie a regra de novo da seção 7.1, **com as aspas simples** |
+| Instalador: `não pode conter aspas simples` | A regra tem `'` dentro | Tire o `'` de dentro da regra (use só as aspas de fora) |
 | Erro `EADDRINUSE` no log | Porta já usada por outro programa | Veja quem usa com `sudo ss -ltnp \| grep 8080` ou instale com outra porta |
 | Uma foto não aparece / tela fica sem foto | Formato não suportado (HEIC, RAW) ou arquivo corrompido | Converta para JPG |
 | A foto não mudou de um dia para o outro | Página aberta há dias sem internet/rede com o servidor | Recarregue a página (`F5`); no quiosque, reinicie o computador |
@@ -612,15 +652,39 @@ Opções do servidor ([server/index.mjs](server/index.mjs)):
 | `--port` | `PORT` | `8080` | Porta HTTP |
 | `--host` | `HOST` | `0.0.0.0` | Interface de rede |
 | `--rescan` | `RESCAN_MINUTES` | `30` | Minutos entre varreduras do disco (`0` desliga) |
+| `--exclude` | `PHOTOS_EXCLUDE` | — | Regex (sem diferenciar maiúsculas) testada contra o caminho relativo de pastas e fotos, com `/`. Ex.: `(^\|/)_catalogo(/\|$)\|_\d{3}\.[a-z0-9]+$` ignora a pasta `_catalogo` e cópias `_001`, `_002`… |
 
 ### Desenvolvimento
 
+O `npm run dev` já inclui a API de fotos (`/api/photos` e `/photos/*`) — basta dizer qual é a pasta com `PHOTOS_DIR`:
+
 ```bash
-npm start -- --dir /caminho/das/fotos   # API de fotos na porta 8080
-npm run dev                             # Vite com proxy para /api e /photos
+# Linux / macOS / Git Bash
+PHOTOS_DIR=/caminho/das/fotos npm run dev
+
+# Windows (PowerShell)
+$env:PHOTOS_DIR="D:\Fotos"; npm run dev
 ```
 
-Sem o servidor, o app cai no modo navegador: o usuário escolhe a pasta pelo botão (lembrada só no Chrome/Edge).
+Ou deixe fixo num `.env.local` na raiz do projeto — ele é **ignorado pelo git** (cada máquina tem o seu). Parta do modelo [.env.example](.env.example):
+
+```bash
+cp .env.example .env.local    # depois edite PHOTOS_DIR
+```
+
+Exemplo de `.env.local`:
+
+```
+PHOTOS_DIR=/caminho/das/fotos
+# opcional: ignorar pastas/arquivos (regex entre aspas simples, para o "$" não ser expandido)
+PHOTOS_EXCLUDE='(^|/)_catalogo(/|$)|_\d{3}\.[a-z0-9]+$'
+```
+
+A pasta é lida só quando o `npm run dev` sobe: para **trocar de pasta**, edite o `.env.local` e reinicie.
+
+Sem `PHOTOS_DIR` (ou com uma pasta que não existe), o app fica no modo navegador: o usuário escolhe a pasta pelo botão (lembrada só no Chrome/Edge).
+
+A lógica de varredura e das rotas fica em [server/photoLibrary.mjs](server/photoLibrary.mjs) e é a mesma usada pelo `npm start` em produção.
 
 ### Stack
 

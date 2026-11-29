@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 # Instala o Foto do Dia como serviço no Linux (systemd).
 #
-#   sudo ./deploy/install.sh /media/hd/fotos [porta]
+#   sudo ./deploy/install.sh /media/hd/fotos [porta] ['regex de exclusão']
+#
+# A regex (opcional) ignora pastas/fotos pelo caminho relativo, sem diferenciar
+# maiúsculas. Ex.: ignorar a pasta _catalogo e as cópias _001, _002…:
+#   sudo ./deploy/install.sh /media/fotos 8080 '(^|/)_catalogo(/|$)|_\d{3}\.[a-z0-9]+$'
+# Ela fica gravada em /etc/foto-do-dia.env; reinstalar sem ela remove a exclusão.
 #
 # Roda a partir da pasta do projeto. O serviço inicia sozinho no boot.
 set -euo pipefail
 
 PHOTOS_DIR="${1:-}"
 PORT="${2:-8080}"
+EXCLUDE="${3:-}"
 SERVICE=foto-do-dia
+ENV_FILE="/etc/$SERVICE.env"
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_USER="${SUDO_USER:-$(id -un)}"
 
@@ -19,6 +26,9 @@ die() { echo "Erro: $*" >&2; exit 1; }
 [[ -d "$PHOTOS_DIR" ]] || die "pasta não encontrada: $PHOTOS_DIR"
 PHOTOS_DIR="$(cd "$PHOTOS_DIR" && pwd)"
 [[ "$PORT" =~ ^[0-9]+$ ]] || die "porta inválida: $PORT"
+# A regex vai entre aspas simples no arquivo de ambiente (literal para o systemd).
+[[ "$EXCLUDE" != *"'"* ]] || die "a regex de exclusão não pode conter aspas simples (')."
+[[ "$EXCLUDE" != *$'\n'* ]] || die "a regex de exclusão deve ter uma linha só."
 
 NODE_BIN="$(sudo -u "$RUN_USER" bash -lc 'command -v node' 2>/dev/null || command -v node || true)"
 if [[ -z "$NODE_BIN" ]]; then
@@ -40,6 +50,13 @@ else
 fi
 sudo -u "$RUN_USER" "$NPM_BIN" run build
 
+echo "==> Gravando configuração em $ENV_FILE"
+{
+  echo "# Gerado por deploy/install.sh — reinstale para mudar."
+  if [[ -n "$EXCLUDE" ]]; then printf "PHOTOS_EXCLUDE='%s'\n" "$EXCLUDE"; fi
+} > "$ENV_FILE"
+chmod 644 "$ENV_FILE"
+
 echo "==> Criando serviço /etc/systemd/system/$SERVICE.service"
 cat > "/etc/systemd/system/$SERVICE.service" <<EOF
 [Unit]
@@ -55,6 +72,7 @@ ExecStart=$NODE_BIN $APP_DIR/server/index.mjs --dir "$PHOTOS_DIR" --port $PORT
 Restart=always
 RestartSec=5
 Environment=NODE_ENV=production
+EnvironmentFile=-$ENV_FILE
 
 [Install]
 WantedBy=multi-user.target
@@ -69,7 +87,8 @@ echo
 echo "Pronto! Foto do Dia rodando:"
 echo "  http://localhost:$PORT"
 [[ -n "$IP" ]] && echo "  http://$IP:$PORT  (outros aparelhos da rede)"
+if [[ -n "$EXCLUDE" ]]; then echo "  Ignorando: $EXCLUDE"; fi
 echo
 echo "Logs:     journalctl -u $SERVICE -f"
 echo "Parar:    sudo systemctl stop $SERVICE"
-echo "Remover:  sudo systemctl disable --now $SERVICE && sudo rm /etc/systemd/system/$SERVICE.service"
+echo "Remover:  sudo systemctl disable --now $SERVICE && sudo rm /etc/systemd/system/$SERVICE.service $ENV_FILE"
