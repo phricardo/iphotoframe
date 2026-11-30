@@ -13,7 +13,6 @@
   "dependencies": {
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "smartcrop": "^2.0.5",
     "whatwg-fetch": "^3.6.20"
   },
   "devDependencies": {

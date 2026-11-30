@@ -1,19 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { computeFocus, fitMode, objectPosition, type FitMode, type Focus } from '../../lib/focus';
+import { DEFAULT_FOCUS, fitMode, type FitMode } from '../../lib/focus';
 import { preparePhoto, type PreparedPhoto } from '../../lib/prepare';
 import { BackdropContext } from './BackdropContext';
-import { FOCUS_DEBUG, FocusDebug } from './FocusDebug';
 import styles from './Backdrop.module.css';
 
-/** How one photo is laid out for the current screen shape. */
-interface Layout {
-  mode: FitMode;
-  focus: Focus;
-}
-
-interface Layer extends Layout {
+interface Layer {
   id: number;
   photo: PreparedPhoto;
+  mode: FitMode;
 }
 
 interface BackdropProps {
@@ -23,8 +17,6 @@ interface BackdropProps {
 }
 
 let nextId = 0;
-
-const CENTER: Focus = { x: 0.5, y: 0.5 };
 
 /** Resolves once the image is ready to paint. `decode()` is missing on Safari < 11.1 (iPad 2). */
 function loadImage(img: HTMLImageElement, src: string): Promise<void> {
@@ -45,17 +37,15 @@ const cssUrl = (src: string) => `url(${JSON.stringify(src)})`;
 /** Re-frame only when the screen shape changes, not on every pixel of a resize. */
 const RESIZE_DEBOUNCE_MS = 200;
 
-/** Same orientation as the screen → fill it (framed by faces); different → whole photo over its blur. */
-async function layoutFor(photo: PreparedPhoto, vw: number, vh: number): Promise<Layout> {
-  const { naturalWidth: iw, naturalHeight: ih } = photo.image;
-  const mode = fitMode(iw, ih, vw, vh);
-  return { mode, focus: mode === 'cover' ? await computeFocus(photo.image, vw, vh) : CENTER };
-}
+/** Fill the screen or show the whole photo over its blur, for the current window size (see fitMode). */
+const modeFor = (photo: PreparedPhoto): FitMode =>
+  fitMode(photo.image.naturalWidth, photo.image.naturalHeight, window.innerWidth, window.innerHeight);
 
 /**
- * Full-screen photo with a cross-fade. Sideways photos are turned upright; each photo either fills
- * the screen (framed so heads are not cut) or, when its orientation differs from the screen's,
- * is shown whole over a stretched, blurred copy. The image behind the glass is shared with it.
+ * Full-screen photo with a cross-fade. The photo is never guessed at or cropped on purpose: it is
+ * shown whole, centred over a stretched, blurred copy of itself, and only fills the screen when it
+ * already has the screen's shape (or is a vertical photo on an upright phone). The image behind
+ * the glass is shared with it.
  */
 export function Backdrop({ src, alt = '', children }: BackdropProps) {
   const [layers, setLayers] = useState<Layer[]>([]);
@@ -76,11 +66,10 @@ export function Backdrop({ src, alt = '', children }: BackdropProps) {
     img.decoding = 'async';
     loadImage(img, src)
       .then(() => preparePhoto(img))
-      .then(async (photo) => {
-        const layout = await layoutFor(photo, window.innerWidth, window.innerHeight);
+      .then((photo) => {
         if (cancelled) return photo.dispose();
         // Keep the previous layer underneath while the new one fades in.
-        setLayers((prev) => [...prev.slice(-1), { id: nextId++, photo, ...layout }]);
+        setLayers((prev) => [...prev.slice(-1), { id: nextId++, photo, mode: modeFor(photo) }]);
       })
       .catch(() => {
         /* unreadable image: keep the current one */
@@ -95,22 +84,15 @@ export function Backdrop({ src, alt = '', children }: BackdropProps) {
   useEffect(() => {
     if (!currentPhoto) return;
     let timer = 0;
-    let alive = true;
-    let aspect = (window.innerWidth / window.innerHeight).toFixed(2);
     const onResize = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(async () => {
-        const next = (window.innerWidth / window.innerHeight).toFixed(2);
-        if (next === aspect) return;
-        aspect = next;
-        const layout = await layoutFor(currentPhoto, window.innerWidth, window.innerHeight);
-        if (!alive) return; // the photo changed meanwhile
-        setLayers((prev) => prev.map((l) => (l.photo === currentPhoto ? { ...l, ...layout } : l)));
+      timer = window.setTimeout(() => {
+        const mode = modeFor(currentPhoto);
+        setLayers((prev) => prev.map((l) => (l.photo === currentPhoto && l.mode !== mode ? { ...l, mode } : l)));
       }, RESIZE_DEBOUNCE_MS);
     };
     window.addEventListener('resize', onResize);
     return () => {
-      alive = false;
       window.clearTimeout(timer);
       window.removeEventListener('resize', onResize);
     };
@@ -121,8 +103,8 @@ export function Backdrop({ src, alt = '', children }: BackdropProps) {
   const shared = useMemo(() => {
     if (!current) return null;
     return current.mode === 'cover'
-      ? { image: current.photo.image, focus: current.focus }
-      : { image: current.photo.blur, focus: CENTER };
+      ? { image: current.photo.image, focus: DEFAULT_FOCUS }
+      : { image: current.photo.blur, focus: DEFAULT_FOCUS };
   }, [current]);
 
   return (
@@ -138,7 +120,7 @@ export function Backdrop({ src, alt = '', children }: BackdropProps) {
               key={l.id}
               {...a11y}
               className={styles.layer}
-              style={{ backgroundImage: cssUrl(l.photo.image.src), backgroundPosition: objectPosition(l.focus) }}
+              style={{ backgroundImage: cssUrl(l.photo.image.src) }}
             />
           ) : (
             <div key={l.id} className={`${styles.layer} ${styles.letterbox}`}>
@@ -149,9 +131,6 @@ export function Backdrop({ src, alt = '', children }: BackdropProps) {
         })}
         <div className={styles.vignette} />
       </div>
-      {FOCUS_DEBUG && current && (
-        <FocusDebug image={current.photo.image} focus={current.focus} mode={current.mode} turn={current.photo.turn} />
-      )}
       {children}
     </BackdropContext.Provider>
   );

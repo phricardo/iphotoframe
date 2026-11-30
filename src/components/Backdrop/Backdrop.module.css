@@ -14,8 +14,8 @@
   /* Background instead of <img> + object-fit: same cover math, and works on Safari < 10. */
   background-repeat: no-repeat;
   background-size: cover;
-  /* Overridden per photo by the automatic framing (src/lib/focus.ts). */
-  background-position: 50% 33%;
+  /* Always centred: the photo is never framed by guesswork. */
+  background-position: 50% 50%;
   user-select: none;
   animation: fadeIn var(--duration-slow) var(--ease-out) both;
 }

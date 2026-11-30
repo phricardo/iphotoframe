@@ -1,20 +1,14 @@
-import { uprightTurn, type Face, type Turn } from './faces/detect';
-import { facesFor, rememberFaces } from './focus';
 
-/** A photo ready to show: upright, plus a blurred copy for the letterbox background. */
+/** A photo ready to show, plus a blurred copy for the letterbox background. */
 export interface PreparedPhoto {
-  /** the photo, turned upright if it was stored sideways */
+  /** the photo, exactly as stored (never cropped or turned) */
   image: HTMLImageElement;
   /** tiny, pre-blurred copy (stretched behind a letterboxed photo) */
   blur: HTMLImageElement;
-  /** rotation applied, in degrees clockwise */
-  turn: Turn;
   /** frees the object URLs created here */
   dispose: () => void;
 }
 
-/** Longest side of a re-encoded (turned) photo. iPad 2's WebGL texture limit is 2048. */
-const MAX_TURNED = 2048;
 /** Longest side of the blurred copy; the browser's smooth upscaling does the rest of the blur. */
 const BLUR_SIZE = 64;
 /** Brightness of the blurred background (1 = unchanged). */
@@ -41,33 +35,6 @@ function canvasUrl(canvas: HTMLCanvasElement, type: string, quality?: number): P
     );
   }
   return Promise.resolve({ url: canvas.toDataURL(type, quality), revoke: false });
-}
-
-/** Draws `img` turned by `turn` degrees clockwise. */
-function turnedCanvas(img: HTMLImageElement, turn: Turn, maxSide: number): HTMLCanvasElement {
-  const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
-  const w = Math.round(img.naturalWidth * k);
-  const h = Math.round(img.naturalHeight * k);
-  const canvas = document.createElement('canvas');
-  canvas.width = turn ? h : w;
-  canvas.height = turn ? w : h;
-  const ctx = canvas.getContext('2d')!;
-  ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate((turn * Math.PI) / 180);
-  ctx.drawImage(img, -w / 2, -h / 2, w, h);
-  return canvas;
-}
-
-/** Faces of the original photo, expressed in the turned photo (no second detection pass). */
-function turnFaces(faces: Face[], turn: Turn): Face[] {
-  if (!turn) return faces;
-  return faces
-    .filter((f) => f.turn === turn)
-    .map((f) =>
-      turn === 90
-        ? { x: 1 - f.y, y: f.x, w: f.h, h: f.w, q: f.q, turn: 0 as Turn } // clockwise
-        : { x: f.y, y: 1 - f.x, w: f.h, h: f.w, q: f.q, turn: 0 as Turn }, // counter-clockwise
-    );
 }
 
 /** Separable box blur on RGBA pixels, in place (a few passes ≈ gaussian). */
@@ -123,29 +90,10 @@ async function blurredCopy(img: HTMLImageElement): Promise<{ image: HTMLImageEle
   return { image: await loadImage(out.url), ...out };
 }
 
-/**
- * Turns a sideways photo upright (decided by where faces were found) and builds its blurred
- * background copy. Never throws: on any failure the original photo is used as-is.
- */
-export async function preparePhoto(img: HTMLImageElement): Promise<PreparedPhoto> {
+/** Builds the blurred background copy. Never throws: on failure the photo itself is the background. */
+export async function preparePhoto(image: HTMLImageElement): Promise<PreparedPhoto> {
   const urls: string[] = [];
   const dispose = () => urls.forEach((u) => URL.revokeObjectURL(u));
-
-  let image = img;
-  let turn: Turn = 0;
-  try {
-    const faces = await facesFor(img);
-    turn = uprightTurn(faces);
-    if (turn) {
-      const out = await canvasUrl(turnedCanvas(img, turn, MAX_TURNED), 'image/jpeg', 0.92);
-      if (out.revoke) urls.push(out.url);
-      image = await loadImage(out.url);
-      rememberFaces(image, turnFaces(faces, turn));
-    }
-  } catch {
-    image = img;
-    turn = 0;
-  }
 
   let blur = image;
   try {
@@ -156,5 +104,5 @@ export async function preparePhoto(img: HTMLImageElement): Promise<PreparedPhoto
     /* no canvas: the letterbox background simply uses the photo itself */
   }
 
-  return { image, blur, turn, dispose };
+  return { image, blur, dispose };
 }

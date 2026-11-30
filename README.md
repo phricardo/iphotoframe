@@ -5,10 +5,8 @@
 - Lê um HD (ou pasta) inteiro, com todas as subpastas.
 - Não repete fotos dentro da semana, do mês, do trimestre ou do ano — o sistema decide sozinho pela quantidade de fotos.
 - Fotos novas copiadas para o HD entram no sorteio automaticamente.
-- **Enquadramento inteligente:** encontra os rostos e não corta cabeças; fotos guardadas **deitadas são giradas** sozinhas; quando a foto e a tela têm orientações diferentes (foto em pé na TV, foto deitada no celular), ela aparece **inteira**, centralizada, sobre uma cópia desfocada.
+- **A foto sempre aparece inteira:** nada é cortado por adivinhação. Quando o formato da foto é diferente do da tela, ela é reduzida até caber, centralizada, sobre uma cópia desfocada dela mesma. Ela só ocupa a tela toda quando já tem o formato da tela (ex.: foto 4:3 no iPad 2, 1024 × 768 ou 768 × 1024) ou quando é uma foto em pé num celular em pé.
 - Funciona em qualquer navegador da rede: PC, celular, Smart TV, porta-retrato digital — até iPad 2 (Safari 9).
-
-> 🔎 Uma foto ficou estranha? Abra a página com `?debug=focus` no fim do endereço para ver os rostos encontrados e o enquadramento escolhido.
 
 ---
 
@@ -455,7 +453,7 @@ O iPhotoFrame também abre em navegadores antigos — até o **Safari 9 do iPad 
 
 No aparelho antigo:
 
-- A foto, o enquadramento automático, a data e a hora funcionam iguais.
+- A foto (inteira, com o fundo desfocado), a data e a hora funcionam iguais.
 - O brilho do vidro que segue o dedo/mouse não aparece (o iPad 2 não tem esse tipo de evento) — o resto do efeito de vidro funciona.
 - Para usar como porta-retrato, adicione à tela inicial: no Safari, botão **Compartilhar → Adicionar à Tela de Início**, e desative o bloqueio automático em *Ajustes → Geral → Bloqueio Automático → Nunca*.
 
