@@ -27,17 +27,20 @@ export interface DateParts {
   iso: string;
 }
 
+// `d` is a São Paulo wall-clock Date (see lib/clock.ts): only its UTC getters are read.
 export function formatDateParts(d: Date): DateParts {
+  const time = `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
   return {
-    weekday: WEEKDAYS[d.getDay()],
-    day: String(d.getDate()),
-    month: MONTHS[d.getMonth()],
-    year: String(d.getFullYear()),
-    time: `${pad2(d.getHours())}:${pad2(d.getMinutes())}`,
-    iso: d.toISOString(),
+    weekday: WEEKDAYS[d.getUTCDay()],
+    day: String(d.getUTCDate()),
+    month: MONTHS[d.getUTCMonth()],
+    year: String(d.getUTCFullYear()),
+    time,
+    // Local date-time (São Paulo), valid for <time dateTime>.
+    iso: `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}T${time}`,
   };
 }
 
 export function dayKey(d: Date): string {
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  return `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
 }

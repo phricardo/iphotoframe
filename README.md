@@ -698,6 +698,16 @@ Sem `PHOTOS_DIR` (ou com uma pasta que não existe), o app fica no modo navegado
 
 A lógica de varredura e das rotas fica em [server/photoLibrary.mjs](server/photoLibrary.mjs) e é a mesma usada pelo `npm start` em produção.
 
+### Hora e dia: sempre do servidor, no fuso de São Paulo
+
+O relógio e o fuso do aparelho não são confiáveis (um iPad com hora ou fuso errado trocaria a foto fora de hora). Por isso o app pega a hora em `GET /api/time` — servida pelo `npm start`, pelo `npm run dev` e pelo `npm run serve`, **com ou sem `PHOTOS_DIR`** ([server/clock.mjs](server/clock.mjs)):
+
+```json
+{ "now": 1764522300000, "timeZone": "America/Sao_Paulo", "offsetMinutes": -180, "date": "2026-11-30", "time": "14:05" }
+```
+
+O cliente ([src/lib/clock.ts](src/lib/clock.ts)) mede a diferença entre o relógio do aparelho e o do servidor ao abrir, a cada 30 min e quando a aba volta a ficar visível, e mostra a hora de São Paulo. A foto do dia e o recarregamento da biblioteca viram **à meia-noite de São Paulo**, qualquer que seja o fuso do aparelho. Sem servidor (hospedagem estática), usa o instante do aparelho convertido para UTC−3.
+
 ### Navegadores antigos (iPad 2 / Safari 9)
 
 O build gera **dois bundles** com [`@vitejs/plugin-legacy`](https://github.com/vitejs/vite/tree/main/packages/plugin-legacy): o moderno (`<script type="module">`) e um legado (`nomodule`, transpilado pelo Babel com polyfills core-js + `whatwg-fetch`). Cada navegador baixa só o seu.
@@ -712,7 +722,7 @@ O que não tem polyfill foi resolvido no código, sempre preservando o comportam
 
 | Falta no Safari 9 | Solução |
 |---|---|
-| `Intl` | Datas por tabela pt-BR ([dateFormat.ts](src/lib/dateFormat.ts)); `Intl.Collator` só se existir |
+| `Intl` | Datas por tabela pt-BR ([dateFormat.ts](src/lib/dateFormat.ts)); fuso de São Paulo pelo offset vindo do servidor ([clock.ts](src/lib/clock.ts)), sem `timeZone` do Intl; `Intl.Collator` só se existir |
 | `img.decode()` | `onload` como alternativa ([Backdrop.tsx](src/components/Backdrop/Backdrop.tsx)) |
 | `object-fit` | Fundo com `background-size: cover` + `background-position` (mesma conta) |
 | `gap` em flexbox | Margens, só quando `<html class="no-flex-gap">` ([compat.ts](src/lib/compat.ts)) |

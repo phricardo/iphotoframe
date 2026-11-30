@@ -8,6 +8,7 @@ import { createReadStream } from 'node:fs';
 import { opendir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { handleTime } from './clock.mjs';
 
 export const IMAGE_EXT = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 const IGNORED_DIRS = new Set(['lost+found', '$RECYCLE.BIN', 'System Volume Information', 'node_modules']);
@@ -225,6 +226,10 @@ export function photoApi() {
   let env = {};
 
   async function mount(server, logger) {
+    // Server clock (São Paulo) is always available, even in browser mode.
+    server.middlewares.use((req, res, next) => {
+      if (!handleTime(req, res)) next();
+    });
     const dir = env.PHOTOS_DIR?.trim();
     if (!dir) {
       logger.info('[fotos] PHOTOS_DIR não definido: modo navegador (escolha a pasta pelo botão).');

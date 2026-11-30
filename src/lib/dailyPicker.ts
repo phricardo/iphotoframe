@@ -14,18 +14,23 @@ export interface DailyPick {
 
 const DAY_MS = 86_400_000;
 
-/** Days since 1970-01-01 using the *local* calendar date (immune to DST). */
+// Dates here are São Paulo wall-clock Dates (see lib/clock.ts): only UTC getters are read,
+// so the result never depends on the device time zone.
+
+/** Days since 1970-01-01 of the wall-clock calendar date. */
 function localEpochDay(d: Date): number {
-  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS);
+  return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / DAY_MS);
 }
+
+const utcDate = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d));
 
 /** ISO-8601 week: returns { year, week } and weekday 0 = Monday. */
 function isoWeek(d: Date): { year: number; week: number; weekday: number } {
-  const weekday = (d.getDay() + 6) % 7;
-  const thursday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - weekday + 3);
-  const jan1 = new Date(thursday.getFullYear(), 0, 1);
+  const weekday = (d.getUTCDay() + 6) % 7;
+  const thursday = utcDate(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - weekday + 3);
+  const jan1 = utcDate(thursday.getUTCFullYear(), 0, 1);
   const week = 1 + Math.floor((localEpochDay(thursday) - localEpochDay(jan1)) / 7);
-  return { year: thursday.getFullYear(), week, weekday };
+  return { year: thursday.getUTCFullYear(), week, weekday };
 }
 
 export function cycleFor(count: number): CycleKind {
@@ -49,31 +54,32 @@ export function cycleFor(count: number): CycleKind {
  * Each period gets its own seeded shuffle, so the order changes every cycle
  * and, when N is larger than the cycle, a different subset is shown each time.
  * Pure function: same folder + same date ⇒ same image, no stored state.
+ * `date` is a São Paulo wall-clock Date (lib/clock.ts): the image changes at São Paulo midnight.
  */
 export function pickDaily(count: number, date: Date, salt = ''): DailyPick | null {
   if (count <= 0) return null;
 
   const cycle = cycleFor(count);
-  const y = date.getFullYear();
-  const m = date.getMonth();
+  const y = date.getUTCFullYear();
+  const m = date.getUTCMonth();
   let periodKey: string;
   let dayInPeriod: number;
 
   switch (cycle) {
     case 'year': {
       periodKey = `y${y}`;
-      dayInPeriod = localEpochDay(date) - localEpochDay(new Date(y, 0, 1));
+      dayInPeriod = localEpochDay(date) - localEpochDay(utcDate(y, 0, 1));
       break;
     }
     case 'quarter': {
       const q = Math.floor(m / 3);
       periodKey = `y${y}q${q}`;
-      dayInPeriod = localEpochDay(date) - localEpochDay(new Date(y, q * 3, 1));
+      dayInPeriod = localEpochDay(date) - localEpochDay(utcDate(y, q * 3, 1));
       break;
     }
     case 'month': {
       periodKey = `y${y}m${m}`;
-      dayInPeriod = date.getDate() - 1;
+      dayInPeriod = date.getUTCDate() - 1;
       break;
     }
     case 'week': {

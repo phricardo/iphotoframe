@@ -12,6 +12,7 @@ import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { handleTime } from './clock.mjs';
 import { createPhotoLibrary, notFound, parseExclude, requestPath, safeJoin, sendFile } from './photoLibrary.mjs';
 
 /* ---------------- config ---------------- */
@@ -52,6 +53,7 @@ const server = createServer(async (req, res) => {
   const pathname = requestPath(req);
   if (pathname === null) return notFound(res, 400);
 
+  if (handleTime(req, res)) return;
   if (await library.handle(req, res)) return;
 
   // Static app (Vite build) with SPA fallback.

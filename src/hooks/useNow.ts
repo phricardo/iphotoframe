@@ -1,27 +1,36 @@
 import { useEffect, useState } from 'react';
+import { nowMs, saoPauloNow, syncClock } from '../lib/clock';
 
-/** Current time, re-rendering exactly when the minute changes. */
+const RESYNC_MS = 30 * 60_000;
+
+/**
+ * Current São Paulo time from the server clock (a wall-clock Date: read it with getUTC*),
+ * re-rendering exactly when the minute changes.
+ */
 export function useNow(): Date {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(saoPauloNow);
 
   useEffect(() => {
     let timer: number;
+    let alive = true;
     const tick = () => {
-      const d = new Date();
-      setNow(d);
-      timer = window.setTimeout(tick, 60_000 - (d.getSeconds() * 1000 + d.getMilliseconds()) + 50);
+      if (!alive) return;
+      window.clearTimeout(timer);
+      setNow(saoPauloNow());
+      timer = window.setTimeout(tick, 60_000 - (nowMs() % 60_000) + 50);
     };
-    tick();
+    const resync = () => void syncClock().then(tick);
+    resync();
+    const resyncTimer = window.setInterval(resync, RESYNC_MS);
     // Timers are throttled in background tabs: resync when the tab comes back.
     const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        window.clearTimeout(timer);
-        tick();
-      }
+      if (document.visibilityState === 'visible') resync();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      alive = false;
       window.clearTimeout(timer);
+      window.clearInterval(resyncTimer);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);

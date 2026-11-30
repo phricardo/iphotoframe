@@ -9,6 +9,8 @@ import {
   readDirectoryHandle,
   type ImageFolder,
 } from '../lib/folderStore';
+import { saoPauloNow } from '../lib/clock';
+import { dayKey } from '../lib/dateFormat';
 
 export type FolderStatus = 'loading' | 'idle' | 'needs-permission' | 'ready' | 'error';
 
@@ -70,13 +72,13 @@ export function useImageFolder(): ImageFolderState {
   }, [accept]);
 
   // Server mode on a screen that stays on for days: pick up new photos on the next day
-  // (never mid-day, so today's photo does not change).
+  // (never mid-day, so today's photo does not change). The day is São Paulo's, from the server clock.
   const fixed = folder?.fixed ?? false;
   useEffect(() => {
     if (!fixed) return;
-    let day = new Date().toDateString();
+    let day = dayKey(saoPauloNow());
     const timer = window.setInterval(async () => {
-      const today = new Date().toDateString();
+      const today = dayKey(saoPauloNow());
       if (today === day) return;
       day = today;
       const fresh = await loadServerFolder();
