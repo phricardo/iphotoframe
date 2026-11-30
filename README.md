@@ -6,6 +6,7 @@
 - Não repete fotos dentro da semana, do mês, do trimestre ou do ano — o sistema decide sozinho pela quantidade de fotos.
 - Fotos novas copiadas para o HD entram no sorteio automaticamente.
 - **A foto sempre aparece inteira:** nada é cortado por adivinhação. Quando o formato da foto é diferente do da tela, ela é reduzida até caber, centralizada, sobre uma cópia desfocada dela mesma. Ela só ocupa a tela toda quando já tem o formato da tela (ex.: foto 4:3 no iPad 2, 1024 × 768 ou 768 × 1024) ou quando é uma foto em pé num celular em pé.
+- **Só a foto, quando quiser:** toque (ou clique) na foto para esconder ou mostrar a data e os botões; tocar na data também esconde. O ícone de olho no canto inferior direito faz o mesmo, e a escolha fica salva no aparelho.
 - Funciona em qualquer navegador da rede: PC, celular, Smart TV, porta-retrato digital — até iPad 2 (Safari 9).
 
 ---

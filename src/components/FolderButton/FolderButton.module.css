@@ -16,6 +16,12 @@
   pointer-events: none;
 }
 
+/* Hidden by the user (eye button / tap on the photo). */
+.off {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* No transforms here: the glass samples the backdrop by its on-screen position. */
 .button {
   transition: filter var(--duration-fast) var(--ease-out);

@@ -3,6 +3,18 @@
   left: var(--edge);
   bottom: var(--edge);
   z-index: 10;
+  transition: opacity var(--duration-medium) var(--ease-out);
+}
+
+/* Tapping it hides the widgets (src/App.tsx). */
+.hideable {
+  cursor: pointer;
+}
+
+/* Hidden by the user. Opacity only: the glass samples the backdrop by position. */
+.hidden {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .inner {

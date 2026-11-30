@@ -1,0 +1,91 @@
+.wrap {
+  position: fixed;
+  right: var(--edge);
+  bottom: var(--edge);
+  z-index: 10;
+  transition: opacity var(--duration-medium) var(--ease-out);
+}
+
+/* Widgets visible, no activity: fade like the folder button; hover / focus bring it back. */
+.resting:not(:hover):not(:focus-within) {
+  opacity: 0;
+}
+
+/* Widgets hidden, someone is around: a faint eye shows how to bring them back. */
+.faint:not(:hover):not(:focus-within) {
+  opacity: 0.45;
+}
+
+/* Widgets hidden and nobody around: nothing but the photo. */
+.gone:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* No transforms here: the glass samples the backdrop by its on-screen position. */
+.button {
+  transition: filter var(--duration-fast) var(--ease-out);
+}
+
+.button:active {
+  filter: brightness(0.92);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px; /* comfortable touch target */
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-shadow: var(--glass-text-shadow);
+}
+
+.icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  filter: drop-shadow(0 1px 2px var(--glass-icon-shadow));
+}
+
+/* Hint shown right after hiding. */
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: var(--edge);
+  z-index: 11;
+  margin: 0 0 0 -9em;
+  width: 18em;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 999px;
+  text-align: center;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+  -webkit-animation: hint 2600ms var(--ease-out) both;
+  animation: hint 2600ms var(--ease-out) both;
+}
+
+@-webkit-keyframes hint {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes hint {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Safari < 14.1 (iPad 2): no flex gap (class set by src/lib/compat.ts). */
+:global(.no-flex-gap) .inner > * + * {
+  margin-left: var(--space-2);
+}

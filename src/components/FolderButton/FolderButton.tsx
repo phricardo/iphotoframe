@@ -7,11 +7,14 @@ interface FolderButtonProps {
   onClick: () => void;
   /** Fades the button out (it comes back on hover / focus / activity). */
   hidden?: boolean;
+  /** Hidden by the user (clean photo): stays hidden even on hover. */
+  off?: boolean;
 }
 
-export function FolderButton({ folderName, caption, onClick, hidden = false }: FolderButtonProps) {
+export function FolderButton({ folderName, caption, onClick, hidden = false, off = false }: FolderButtonProps) {
+  const classes = [styles.wrap, hidden && styles.hidden, off && styles.off].filter(Boolean).join(' ');
   return (
-    <div className={hidden ? `${styles.wrap} ${styles.hidden}` : styles.wrap}>
+    <div className={classes} aria-hidden={off || undefined}>
       <LiquidGlass
         as="button"
         radius={999}
