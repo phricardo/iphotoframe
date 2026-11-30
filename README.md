@@ -1,4 +1,4 @@
-# 📸 photohome
+# 📸 iPhotoFrame
 
 **Uma foto por dia, sorteada do seu HD de fotos, em tela cheia** — com data e hora em efeito *Liquid Glass*.
 
@@ -30,7 +30,7 @@ Este guia leva você do zero até uma tela mostrando **uma foto diferente por di
 4. [Instalar o Node.js](#4-instalar-o-nodejs)
 5. [Baixar o projeto do GitHub](#5-baixar-o-projeto-do-github)
 6. [Preparar o HD de fotos](#6-preparar-o-hd-de-fotos)
-7. [Instalar o photohome](#7-instalar-o-photohome)
+7. [Instalar o iPhotoFrame](#7-instalar-o-iphotoframe)
 8. [Abrir no navegador](#8-abrir-no-navegador)
 9. [(Opcional) Transformar em porta-retrato digital](#9-opcional-transformar-em-porta-retrato-digital)
 10. [Adicionando fotos novas](#10-adicionando-fotos-novas)
@@ -42,7 +42,7 @@ Este guia leva você do zero até uma tela mostrando **uma foto diferente por di
 
 ## 0. O que você vai ter no final
 
-- Um computador com Linux que, ao ligar, **sobe sozinho** o photohome.
+- Um computador com Linux que, ao ligar, **sobe sozinho** o iPhotoFrame.
 - Um **HD de fotos** que é lido automaticamente — inclusive todas as subpastas.
 - Uma página (`http://IP-da-máquina:8080`) que mostra a foto do dia em tela cheia, com data e hora, acessível do próprio computador, do celular ou da TV na mesma rede.
 - Fotos novas copiadas para o HD **entram no sorteio sozinhas**.
@@ -58,7 +58,7 @@ Este guia leva você do zero até uma tela mostrando **uma foto diferente por di
 
 ### Hardware mínimo
 
-O servidor do photohome é leve: ele só lista as fotos e as entrega pela rede. O efeito visual e a exibição em tela cheia rodam no navegador de quem está vendo (TV, celular, PC).
+O servidor do iPhotoFrame é leve: ele só lista as fotos e as entrega pela rede. O efeito visual e a exibição em tela cheia rodam no navegador de quem está vendo (TV, celular, PC).
 
 | | Mínimo (só servidor) | Recomendado (servidor + tela na mesma máquina) |
 |---|---|---|
@@ -68,7 +68,7 @@ O servidor do photohome é leve: ele só lista as fotos e as entrega pela rede. 
 | **Vídeo** | Não precisa (pode rodar sem monitor) | Com suporte a WebGL (efeito de vidro) |
 | **Rede** | Cabo ou Wi-Fi | Cabo ou Wi-Fi |
 
-Consumo típico do photohome em funcionamento: **~40–70 MB de RAM** e CPU praticamente parada (ele só trabalha ao reler o HD, a cada 30 minutos). Uma lista com 100 mil fotos ocupa cerca de 10–20 MB.
+Consumo típico do iPhotoFrame em funcionamento: **~40–70 MB de RAM** e CPU praticamente parada (ele só trabalha ao reler o HD, a cada 30 minutos). Uma lista com 100 mil fotos ocupa cerca de 10–20 MB.
 
 > 💡 **Com 1 GB de RAM:** a **instalação** (download das dependências e compilação) é o momento mais pesado e pode usar 300–500 MB por um ou dois minutos. Se a máquina já roda outros serviços, crie 1 GB de *swap* antes de instalar:
 >
@@ -84,7 +84,7 @@ Consumo típico do photohome em funcionamento: **~40–70 MB de RAM** e CPU prat
 
 ## 1. Por que usar um HD só para fotos
 
-O photohome **relê o HD a cada 30 minutos**. Isso significa que tudo o que você colocar nele vira parte do sorteio, sem precisar mexer em nada no sistema. Por isso a recomendação é: **um HD (externo ou interno) dedicado apenas às fotos**.
+O iPhotoFrame **relê o HD a cada 30 minutos**. Isso significa que tudo o que você colocar nele vira parte do sorteio, sem precisar mexer em nada no sistema. Por isso a recomendação é: **um HD (externo ou interno) dedicado apenas às fotos**.
 
 **Vantagens:**
 
@@ -170,7 +170,7 @@ O que cada coisa faz:
 
 ## 4. Instalar o Node.js
 
-O photohome roda com **Node.js 18 ou mais novo**. Vamos instalar a versão 20:
+O iPhotoFrame roda com **Node.js 18 ou mais novo**. Vamos instalar a versão 20:
 
 ```bash
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
@@ -190,17 +190,17 @@ Deve aparecer algo como `v20.x.x` e `10.x.x`. ✅
 
 ## 5. Baixar o projeto do GitHub
 
-Vamos baixar o photohome direto do GitHub para a pasta **`/opt/photohome`**:
+Vamos baixar o iPhotoFrame direto do GitHub para a pasta **`/opt/iphotoframe`**:
 
 ```bash
-sudo git clone https://github.com/phricardo/photohome.git /opt/photohome
+sudo git clone https://github.com/phricardo/iphotoframe.git /opt/iphotoframe
 ```
 
 Agora faça seu usuário ser o dono da pasta e entre nela:
 
 ```bash
-sudo chown -R $USER:$USER /opt/photohome
-cd /opt/photohome
+sudo chown -R $USER:$USER /opt/iphotoframe
+cd /opt/iphotoframe
 ls
 ```
 
@@ -355,12 +355,12 @@ ls /media/fotos
 
 ---
 
-## 7. Instalar o photohome
+## 7. Instalar o iPhotoFrame
 
 Entre na pasta do projeto e rode o instalador, informando **a pasta das fotos** e (opcional) **a porta**:
 
 ```bash
-cd /opt/photohome
+cd /opt/iphotoframe
 sudo bash deploy/install.sh /media/fotos 8080
 ```
 
@@ -372,7 +372,7 @@ sudo bash deploy/install.sh /media/fotos 8080
 Se o HD tem **fotos repetidas** ou pastas que não são fotos (por exemplo, cópias com final `_001`, `_002`… e uma pasta `_catalogo` com planilhas), diga ao instalador o que ignorar. Isso é feito com um **terceiro valor**, depois da porta:
 
 ```bash
-cd /opt/photohome
+cd /opt/iphotoframe
 sudo bash deploy/install.sh /media/fotos 8080 '(^|/)_catalogo(/|$)|_\d{3}\.[a-z0-9]+$'
 ```
 
@@ -447,11 +447,11 @@ Se você usa o `ufw`:
 sudo ufw allow 8080/tcp
 ```
 
-> 💡 **Dica:** configure no seu roteador um **IP fixo** (reserva de DHCP) para o computador do photohome, assim o endereço nunca muda.
+> 💡 **Dica:** configure no seu roteador um **IP fixo** (reserva de DHCP) para o computador do iPhotoFrame, assim o endereço nunca muda.
 
 ### iPad antigo, tablets e TVs velhas
 
-O photohome também abre em navegadores antigos — até o **Safari 9 do iPad 2 (iOS 9.3)**. É só abrir o mesmo endereço (`http://IP-DO-LINUX:8080`): o navegador antigo recebe automaticamente uma versão compatível do app, e os modernos continuam com a versão normal.
+O iPhotoFrame também abre em navegadores antigos — até o **Safari 9 do iPad 2 (iOS 9.3)**. É só abrir o mesmo endereço (`http://IP-DO-LINUX:8080`): o navegador antigo recebe automaticamente uma versão compatível do app, e os modernos continuam com a versão normal.
 
 No aparelho antigo:
 
@@ -473,7 +473,7 @@ Para o próprio computador ligar já mostrando a foto em tela cheia, como um por
 sudo apt install -y chromium
 ```
 
-### 9.2 Abrir o photohome automaticamente ao entrar na sessão
+### 9.2 Abrir o iPhotoFrame automaticamente ao entrar na sessão
 
 ```bash
 mkdir -p ~/.config/autostart
@@ -587,13 +587,13 @@ sudo systemctl restart iphotoframe
 | Reiniciar | `sudo systemctl restart iphotoframe` |
 | Parar | `sudo systemctl stop iphotoframe` |
 | Iniciar | `sudo systemctl start iphotoframe` |
-| **Trocar a pasta/HD** | `cd /opt/photohome && sudo bash deploy/install.sh /novo/caminho` |
-| **Trocar a porta** | `cd /opt/photohome && sudo bash deploy/install.sh /media/fotos 9090` |
-| **Mudar/ligar a regra de exclusão** | `cd /opt/photohome && sudo bash deploy/install.sh /media/fotos 8080 'NOVA_REGRA'` |
-| **Desligar a regra de exclusão** | `cd /opt/photohome && sudo bash deploy/install.sh /media/fotos 8080` |
+| **Trocar a pasta/HD** | `cd /opt/iphotoframe && sudo bash deploy/install.sh /novo/caminho` |
+| **Trocar a porta** | `cd /opt/iphotoframe && sudo bash deploy/install.sh /media/fotos 9090` |
+| **Mudar/ligar a regra de exclusão** | `cd /opt/iphotoframe && sudo bash deploy/install.sh /media/fotos 8080 'NOVA_REGRA'` |
+| **Desligar a regra de exclusão** | `cd /opt/iphotoframe && sudo bash deploy/install.sh /media/fotos 8080` |
 | Ver a regra em uso | `cat /etc/iphotoframe.env` |
-| **Atualizar o app** | `cd /opt/photohome && git pull && sudo bash deploy/install.sh /media/fotos` |
-| Desinstalar | `sudo systemctl disable --now iphotoframe && sudo rm /etc/systemd/system/iphotoframe.service /etc/iphotoframe.env && sudo rm -rf /opt/photohome` |
+| **Atualizar o app** | `cd /opt/iphotoframe && git pull && sudo bash deploy/install.sh /media/fotos` |
+| Desinstalar | `sudo systemctl disable --now iphotoframe && sudo rm /etc/systemd/system/iphotoframe.service /etc/iphotoframe.env && sudo rm -rf /opt/iphotoframe` |
 
 > ⚠️ **O instalador sempre grava a configuração completa.** Se você usa a regra de exclusão (7.1), **repita-a** ao trocar a pasta, a porta ou atualizar o app — senão ela é desligada. Ex.:
 > `git pull && sudo bash deploy/install.sh /media/fotos 8080 '(^|/)_catalogo(/|$)|_\d{3}\.[a-z0-9]+$'`
@@ -621,7 +621,7 @@ sudo systemctl restart iphotoframe
 | Erro `EADDRINUSE` no log | Porta já usada por outro programa | Veja quem usa com `sudo ss -ltnp \| grep 8080` ou instale com outra porta |
 | Uma foto não aparece / tela fica sem foto | Formato não suportado (HEIC, RAW) ou arquivo corrompido | Converta para JPG |
 | A foto não mudou de um dia para o outro | Página aberta há dias sem internet/rede com o servidor | Recarregue a página (`F5`); no quiosque, reinicie o computador |
-| Página "App não compilado" | Build não foi feito | `cd /opt/photohome && npm run build && sudo systemctl restart iphotoframe` |
+| Página "App não compilado" | Build não foi feito | `cd /opt/iphotoframe && npm run build && sudo systemctl restart iphotoframe` |
 
 ---
 
