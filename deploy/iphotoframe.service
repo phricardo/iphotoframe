@@ -1,22 +1,22 @@
 # Modelo de serviço systemd. O deploy/install.sh gera este arquivo automaticamente.
 # Para instalar à mão: ajuste User, WorkingDirectory e --dir, copie para
-# /etc/systemd/system/ e rode: sudo systemctl daemon-reload && sudo systemctl enable --now foto-do-dia
+# /etc/systemd/system/ e rode: sudo systemctl daemon-reload && sudo systemctl enable --now iphotoframe
 
 [Unit]
-Description=Foto do Dia
+Description=iPhotoFrame
 After=network.target local-fs.target
 RequiresMountsFor=/media/hd/fotos
 
 [Service]
 Type=simple
 User=pi
-WorkingDirectory=/opt/foto-do-dia
+WorkingDirectory=/opt/iphotoframe
 ExecStart=/usr/bin/node server/index.mjs --dir /media/hd/fotos --port 8080
 Restart=always
 RestartSec=5
 Environment=NODE_ENV=production
 # Opcional: PHOTOS_EXCLUDE='regex' (gerado pelo install.sh)
-EnvironmentFile=-/etc/foto-do-dia.env
+EnvironmentFile=-/etc/iphotoframe.env
 
 [Install]
 WantedBy=multi-user.target

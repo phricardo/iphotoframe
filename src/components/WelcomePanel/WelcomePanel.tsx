@@ -15,7 +15,7 @@ export function WelcomePanel({ pendingName, error, loading, onChoose, onResume }
       <LiquidGlass as="section" radius={36} refraction={22} rgbSplit={2.2} className={styles.panel} aria-labelledby="welcome-title">
         <div className={styles.inner}>
           <h1 id="welcome-title" className={styles.title}>
-            Foto do Dia
+            iPhotoFrame
           </h1>
           <p className={styles.text}>
             Escolha uma pasta de imagens. Todo dia uma foto diferente aparece aqui — sem repetir dentro da semana, do

@@ -387,17 +387,17 @@ Esse texto é uma *regra de exclusão* (uma "expressão regular"). A do exemplo 
 > Para usar a regra, a **porta precisa ser informada** (o `8080` antes dela).
 > Maiúsculas e minúsculas tanto faz (`_001.JPG` também é ignorado).
 
-A regra fica salva em `/etc/foto-do-dia.env`. Para **mudar** a regra, rode o instalador de novo com a nova; para **remover**, rode de novo **sem** o terceiro valor.
+A regra fica salva em `/etc/iphotoframe.env`. Para **mudar** a regra, rode o instalador de novo com a nova; para **remover**, rode de novo **sem** o terceiro valor.
 
 ### 7.2 O que o instalador faz
 
 1. Verificar se o Node.js está instalado.
 2. Baixar as dependências e compilar o app (pode levar alguns minutos — normal, principalmente no Raspberry Pi).
-3. Criar o serviço **`foto-do-dia`**, que liga sozinho junto com o computador.
+3. Criar o serviço **`iphotoframe`**, que liga sozinho junto com o computador.
 4. Mostrar o endereço para acessar:
 
 ```
-Pronto! Foto do Dia rodando:
+Pronto! iPhotoFrame rodando:
   http://localhost:8080
   http://192.168.0.42:8080  (outros aparelhos da rede)
 ```
@@ -405,7 +405,7 @@ Pronto! Foto do Dia rodando:
 Confira se ele encontrou as fotos:
 
 ```bash
-journalctl -u foto-do-dia -n 20
+journalctl -u iphotoframe -n 20
 ```
 
 Procure uma linha assim:
@@ -477,7 +477,7 @@ sudo apt install -y chromium
 
 ```bash
 mkdir -p ~/.config/autostart
-nano ~/.config/autostart/foto-do-dia.desktop
+nano ~/.config/autostart/iphotoframe.desktop
 ```
 
 Cole:
@@ -485,7 +485,7 @@ Cole:
 ```ini
 [Desktop Entry]
 Type=Application
-Name=Foto do Dia
+Name=iPhotoFrame
 Exec=sh -c "sleep 10; chromium --kiosk --noerrdialogs --disable-infobars --password-store=basic --check-for-update-interval=31536000 http://localhost:8080"
 X-GNOME-Autostart-enabled=true
 ```
@@ -569,7 +569,7 @@ Ou seja: copiou hoje → **a partir de amanhã** elas participam do sorteio.
 Quer forçar agora?
 
 ```bash
-sudo systemctl restart foto-do-dia
+sudo systemctl restart iphotoframe
 ```
 
 …e recarregue a página (`F5`). (Isso pode mudar a foto de hoje, porque a quantidade de fotos mudou.)
@@ -582,18 +582,18 @@ sudo systemctl restart foto-do-dia
 
 | Quero… | Comando |
 |---|---|
-| Ver se está rodando | `systemctl status foto-do-dia` |
-| Ver os logs ao vivo | `journalctl -u foto-do-dia -f` (sair: `Ctrl`+`C`) |
-| Reiniciar | `sudo systemctl restart foto-do-dia` |
-| Parar | `sudo systemctl stop foto-do-dia` |
-| Iniciar | `sudo systemctl start foto-do-dia` |
+| Ver se está rodando | `systemctl status iphotoframe` |
+| Ver os logs ao vivo | `journalctl -u iphotoframe -f` (sair: `Ctrl`+`C`) |
+| Reiniciar | `sudo systemctl restart iphotoframe` |
+| Parar | `sudo systemctl stop iphotoframe` |
+| Iniciar | `sudo systemctl start iphotoframe` |
 | **Trocar a pasta/HD** | `cd /opt/photohome && sudo bash deploy/install.sh /novo/caminho` |
 | **Trocar a porta** | `cd /opt/photohome && sudo bash deploy/install.sh /media/fotos 9090` |
 | **Mudar/ligar a regra de exclusão** | `cd /opt/photohome && sudo bash deploy/install.sh /media/fotos 8080 'NOVA_REGRA'` |
 | **Desligar a regra de exclusão** | `cd /opt/photohome && sudo bash deploy/install.sh /media/fotos 8080` |
-| Ver a regra em uso | `cat /etc/foto-do-dia.env` |
+| Ver a regra em uso | `cat /etc/iphotoframe.env` |
 | **Atualizar o app** | `cd /opt/photohome && git pull && sudo bash deploy/install.sh /media/fotos` |
-| Desinstalar | `sudo systemctl disable --now foto-do-dia && sudo rm /etc/systemd/system/foto-do-dia.service /etc/foto-do-dia.env && sudo rm -rf /opt/photohome` |
+| Desinstalar | `sudo systemctl disable --now iphotoframe && sudo rm /etc/systemd/system/iphotoframe.service /etc/iphotoframe.env && sudo rm -rf /opt/photohome` |
 
 > ⚠️ **O instalador sempre grava a configuração completa.** Se você usa a regra de exclusão (7.1), **repita-a** ao trocar a pasta, a porta ou atualizar o app — senão ela é desligada. Ex.:
 > `git pull && sudo bash deploy/install.sh /media/fotos 8080 '(^|/)_catalogo(/|$)|_\d{3}\.[a-z0-9]+$'`
@@ -606,22 +606,22 @@ sudo systemctl restart foto-do-dia
 
 | Sintoma | Causa provável | Solução |
 |---|---|---|
-| Página não abre (`localhost:8080`) | Serviço parado ou com erro | `systemctl status foto-do-dia` e `journalctl -u foto-do-dia -n 50` |
+| Página não abre (`localhost:8080`) | Serviço parado ou com erro | `systemctl status iphotoframe` e `journalctl -u iphotoframe -n 50` |
 | Abre no Linux, mas não no celular/TV | Firewall ou rede diferente | `sudo ufw allow 8080/tcp`; confira se estão na mesma rede e o IP com `hostname -I` |
 | Log mostra `0 fotos` | HD não montado ou pasta errada | `ls /media/fotos`; se vazio, `sudo mount -a`; confira o caminho passado ao instalador |
-| `Pasta não encontrada` no log | HD não estava conectado no boot | Conecte o HD e rode `sudo mount -a && sudo systemctl restart foto-do-dia` |
+| `Pasta não encontrada` no log | HD não estava conectado no boot | Conecte o HD e rode `sudo mount -a && sudo systemctl restart iphotoframe` |
 | `não consegui ler ... EACCES` / permissão negada | Dono das fotos é outro usuário | ext4: `sudo chown -R $USER:$USER /media/fotos`; exFAT/NTFS: confira `uid`/`gid` no fstab |
 | HD não monta sozinho ao ligar | Erro na linha do fstab | `sudo mount -a` mostra o erro; revise UUID e tipo (`sudo blkid`) |
 | Instalador: `Node.js não encontrado` | Node não instalado | Refaça a seção 4 |
 | Instalador: `Permission denied` | Script sem permissão de execução | Use `sudo bash deploy/install.sh ...` |
-| Cópias `_001` voltaram a aparecer | Reinstalou/atualizou sem repetir a regra de exclusão | `cat /etc/foto-do-dia.env`; rode o instalador de novo com a regra (seção 7.1) |
-| Sumiram fotos que deviam aparecer | A regra de exclusão pega mais do que devia | Confira a linha `Excluindo:` em `journalctl -u foto-do-dia -n 20`; ajuste a regra ou reinstale sem ela |
+| Cópias `_001` voltaram a aparecer | Reinstalou/atualizou sem repetir a regra de exclusão | `cat /etc/iphotoframe.env`; rode o instalador de novo com a regra (seção 7.1) |
+| Sumiram fotos que deviam aparecer | A regra de exclusão pega mais do que devia | Confira a linha `Excluindo:` em `journalctl -u iphotoframe -n 20`; ajuste a regra ou reinstale sem ela |
 | `PHOTOS_EXCLUDE inválido, ignorado` no log | Regra digitada errada (ex.: parêntese sem fechar) | Copie a regra de novo da seção 7.1, **com as aspas simples** |
 | Instalador: `não pode conter aspas simples` | A regra tem `'` dentro | Tire o `'` de dentro da regra (use só as aspas de fora) |
 | Erro `EADDRINUSE` no log | Porta já usada por outro programa | Veja quem usa com `sudo ss -ltnp \| grep 8080` ou instale com outra porta |
 | Uma foto não aparece / tela fica sem foto | Formato não suportado (HEIC, RAW) ou arquivo corrompido | Converta para JPG |
 | A foto não mudou de um dia para o outro | Página aberta há dias sem internet/rede com o servidor | Recarregue a página (`F5`); no quiosque, reinicie o computador |
-| Página "App não compilado" | Build não foi feito | `cd /opt/photohome && npm run build && sudo systemctl restart foto-do-dia` |
+| Página "App não compilado" | Build não foi feito | `cd /opt/photohome && npm run build && sudo systemctl restart iphotoframe` |
 
 ---
 

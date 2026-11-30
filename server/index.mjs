@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Foto do Dia — servidor (Node >= 18, sem dependências).
+ * iPhotoFrame — servidor (Node >= 18, sem dependências).
  *
  *   node server/index.mjs --dir /media/hd/fotos [--port 8080] [--host 0.0.0.0] [--rescan 30] [--exclude <regex>]
  *
@@ -71,7 +71,7 @@ await stat(ROOT).catch(() => {
 
 server.listen(PORT, HOST, () => {
   const shown = HOST === '0.0.0.0' ? 'localhost' : HOST;
-  console.log(`Foto do Dia em http://${shown}:${PORT}  (fotos: ${ROOT})`);
+  console.log(`iPhotoFrame em http://${shown}:${PORT}  (fotos: ${ROOT})`);
 });
 
 await library.start();

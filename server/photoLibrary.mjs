@@ -1,5 +1,5 @@
 /**
- * Foto do Dia — biblioteca de fotos (varredura do disco + rotas /api/photos e /photos/*).
+ * iPhotoFrame — biblioteca de fotos (varredura do disco + rotas /api/photos e /photos/*).
  *
  * Usada pelo servidor de produção (server/index.mjs) e, no desenvolvimento,
  * pelo plugin do Vite (photoApi), para que `npm run dev` também tenha o modo servidor.
@@ -254,7 +254,7 @@ export function photoApi() {
   }
 
   return {
-    name: 'foto-do-dia:photo-api',
+    name: 'iphotoframe:photo-api',
     async config(_config, { mode }) {
       const { loadEnv } = await import('vite');
       // Prefix '' = every variable; the shell environment wins over .env files.

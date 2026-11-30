@@ -75,7 +75,7 @@ export const supportsDirectoryPicker = (): boolean =>
 
 /* ---------- IndexedDB persistence of the directory handle ---------- */
 
-const DB_NAME = 'foto-do-dia';
+const DB_NAME = 'iphotoframe';
 const STORE = 'handles';
 const KEY = 'folder';
 
@@ -147,7 +147,7 @@ export async function readDirectoryHandle(handle: FileSystemDirectoryHandle): Pr
 }
 
 export async function pickDirectory(): Promise<{ handle: FileSystemDirectoryHandle; folder: ImageFolder }> {
-  const handle = await window.showDirectoryPicker!({ id: 'foto-do-dia', mode: 'read' });
+  const handle = await window.showDirectoryPicker!({ id: 'iphotoframe', mode: 'read' });
   const folder = await readDirectoryHandle(handle);
   await saveHandle(handle);
   return { handle, folder };

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Instala o Foto do Dia como serviço no Linux (systemd).
+# Instala o iPhotoFrame como serviço no Linux (systemd).
 #
 #   sudo ./deploy/install.sh /media/hd/fotos [porta] ['regex de exclusão']
 #
 # A regex (opcional) ignora pastas/fotos pelo caminho relativo, sem diferenciar
 # maiúsculas. Ex.: ignorar a pasta _catalogo e as cópias _001, _002…:
 #   sudo ./deploy/install.sh /media/fotos 8080 '(^|/)_catalogo(/|$)|_\d{3}\.[a-z0-9]+$'
-# Ela fica gravada em /etc/foto-do-dia.env; reinstalar sem ela remove a exclusão.
+# Ela fica gravada em /etc/iphotoframe.env; reinstalar sem ela remove a exclusão.
 #
 # Roda a partir da pasta do projeto. O serviço inicia sozinho no boot.
 set -euo pipefail
@@ -14,7 +14,7 @@ set -euo pipefail
 PHOTOS_DIR="${1:-}"
 PORT="${2:-8080}"
 EXCLUDE="${3:-}"
-SERVICE=foto-do-dia
+SERVICE=iphotoframe
 ENV_FILE="/etc/$SERVICE.env"
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_USER="${SUDO_USER:-$(id -un)}"
@@ -60,7 +60,7 @@ chmod 644 "$ENV_FILE"
 echo "==> Criando serviço /etc/systemd/system/$SERVICE.service"
 cat > "/etc/systemd/system/$SERVICE.service" <<EOF
 [Unit]
-Description=Foto do Dia
+Description=iPhotoFrame
 After=network.target local-fs.target
 RequiresMountsFor=$PHOTOS_DIR
 
@@ -84,7 +84,7 @@ systemctl restart "$SERVICE"
 
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 echo
-echo "Pronto! Foto do Dia rodando:"
+echo "Pronto! iPhotoFrame rodando:"
 echo "  http://localhost:$PORT"
 [[ -n "$IP" ]] && echo "  http://$IP:$PORT  (outros aparelhos da rede)"
 if [[ -n "$EXCLUDE" ]]; then echo "  Ignorando: $EXCLUDE"; fi
