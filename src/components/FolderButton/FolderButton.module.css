@@ -16,7 +16,7 @@
   pointer-events: none;
 }
 
-/* Hidden by the user (eye button / tap on the photo). */
+/* Hidden by the user (clean photo: eye button / tap on the photo). */
 .off {
   opacity: 0;
   pointer-events: none;

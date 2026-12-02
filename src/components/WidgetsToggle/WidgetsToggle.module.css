@@ -11,17 +11,6 @@
   opacity: 0;
 }
 
-/* Widgets hidden, someone is around: a faint eye shows how to bring them back. */
-.faint:not(:hover):not(:focus-within) {
-  opacity: 0.45;
-}
-
-/* Widgets hidden and nobody around: nothing but the photo. */
-.gone:not(:focus-within) {
-  opacity: 0;
-  pointer-events: none;
-}
-
 /* No transforms here: the glass samples the backdrop by its on-screen position. */
 .button {
   transition: filter var(--duration-fast) var(--ease-out);
@@ -49,7 +38,7 @@
   filter: drop-shadow(0 1px 2px var(--glass-icon-shadow));
 }
 
-/* Hint shown right after hiding. */
+/* Hint shown right after hiding (removed after 15s by WidgetsToggle.tsx). */
 .hint {
   position: fixed;
   left: 50%;
@@ -67,21 +56,21 @@
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   pointer-events: none;
-  -webkit-animation: hint 2600ms var(--ease-out) both;
-  animation: hint 2600ms var(--ease-out) both;
+  -webkit-animation: hint 15000ms var(--ease-out) both;
+  animation: hint 15000ms var(--ease-out) both;
 }
 
 @-webkit-keyframes hint {
   0% { opacity: 0; }
-  12% { opacity: 1; }
-  75% { opacity: 1; }
+  2% { opacity: 1; }
+  95% { opacity: 1; }
   100% { opacity: 0; }
 }
 
 @keyframes hint {
   0% { opacity: 0; }
-  12% { opacity: 1; }
-  75% { opacity: 1; }
+  2% { opacity: 1; }
+  95% { opacity: 1; }
   100% { opacity: 0; }
 }
 

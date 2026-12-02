@@ -44,7 +44,7 @@ export default function App() {
 
   const ready = folder.status === 'ready' && folder.folder;
 
-  // Clean-photo mode: tap the photo to toggle, tap a widget to hide, or use the eye button.
+  // Clean-photo mode (just the photo, no controls): tap the photo to toggle, tap a widget or the eye button to hide.
   const [widgetsHidden, setWidgetsHidden] = useWidgetsHidden();
   const [hintKey, setHintKey] = useState(0);
   const hidden = !!ready && widgetsHidden;
