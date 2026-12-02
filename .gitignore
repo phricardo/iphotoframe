@@ -45,3 +45,6 @@ desktop.ini
 *.nef
 *.arw
 *.raw
+
+# Foto sorteada de novo para o dia (servidor)
+.data/

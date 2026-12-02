@@ -44,3 +44,8 @@ export function formatDateParts(d: Date): DateParts {
 export function dayKey(d: Date): string {
   return `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
 }
+
+/** 'YYYY-MM-DD' of a wall-clock Date, same format as the server's `date` (server/clock.mjs). */
+export function isoDate(d: Date): string {
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}

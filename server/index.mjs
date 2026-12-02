@@ -2,9 +2,10 @@
 /**
  * iPhotoFrame — servidor (Node >= 18, sem dependências).
  *
- *   node server/index.mjs --dir /media/hd/fotos [--port 8080] [--host 0.0.0.0] [--rescan 30] [--exclude <regex>]
+ *   node server/index.mjs --dir /media/hd/fotos [--port 8080] [--host 0.0.0.0] [--rescan 30] [--exclude <regex>] [--state <arquivo>]
  *
- * Também aceita as variáveis PHOTOS_DIR, PORT, HOST, RESCAN_MINUTES, PHOTOS_EXCLUDE.
+ * Também aceita as variáveis PHOTOS_DIR, PORT, HOST, RESCAN_MINUTES, PHOTOS_EXCLUDE, STATE_FILE.
+ * --state: onde guardar a foto sorteada de novo para o dia (padrão: .data/today.json no app).
  * --exclude: regex (sem diferenciar maiúsculas) testada contra o caminho relativo das
  * pastas e fotos, com "/" — ex.: '(^|/)_catalogo(/|$)|_\d{3}\.[a-z0-9]+$' ignora cópias _001.
  */
@@ -35,26 +36,29 @@ if (!PHOTOS_DIR) {
 }
 
 const ROOT = path.resolve(PHOTOS_DIR);
-const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIST = path.join(APP_DIR, 'dist');
+const STATE_FILE = path.resolve(arg('state') ?? process.env.STATE_FILE ?? path.join(APP_DIR, '.data', 'today.json'));
 
 const EXCLUDE = parseExclude(arg('exclude') ?? process.env.PHOTOS_EXCLUDE);
 if (EXCLUDE) console.log(`Excluindo: ${EXCLUDE}`);
 
-const library = createPhotoLibrary({ root: ROOT, rescanMinutes: RESCAN_MIN, exclude: EXCLUDE });
+const library = createPhotoLibrary({ root: ROOT, rescanMinutes: RESCAN_MIN, exclude: EXCLUDE, stateFile: STATE_FILE });
 
 /* ---------------- http ---------------- */
 
 const server = createServer(async (req, res) => {
+  const pathname = requestPath(req);
+  if (pathname === null) return notFound(res, 400);
+
+  // API routes check their own methods (POST /api/today).
+  if (handleTime(req, res)) return;
+  if (await library.handle(req, res)) return;
+
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD' });
     return res.end();
   }
-
-  const pathname = requestPath(req);
-  if (pathname === null) return notFound(res, 400);
-
-  if (handleTime(req, res)) return;
-  if (await library.handle(req, res)) return;
 
   // Static app (Vite build) with SPA fallback.
   const rel = pathname === '/' ? 'index.html' : pathname.slice(1);

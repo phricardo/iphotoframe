@@ -10,6 +10,10 @@ export interface DailyPick {
   periodKey: string;
   /** Position of today inside the period (0-based). */
   dayInPeriod: number;
+  /** Number of days in the period. */
+  periodLength: number;
+  /** Seeded order of the period: day d shows image perm[d % count]. */
+  perm: number[];
 }
 
 const DAY_MS = 86_400_000;
@@ -64,39 +68,71 @@ export function pickDaily(count: number, date: Date, salt = ''): DailyPick | nul
   const m = date.getUTCMonth();
   let periodKey: string;
   let dayInPeriod: number;
+  let periodLength: number;
 
   switch (cycle) {
     case 'year': {
       periodKey = `y${y}`;
-      dayInPeriod = localEpochDay(date) - localEpochDay(utcDate(y, 0, 1));
+      const start = localEpochDay(utcDate(y, 0, 1));
+      dayInPeriod = localEpochDay(date) - start;
+      periodLength = localEpochDay(utcDate(y + 1, 0, 1)) - start;
       break;
     }
     case 'quarter': {
       const q = Math.floor(m / 3);
       periodKey = `y${y}q${q}`;
-      dayInPeriod = localEpochDay(date) - localEpochDay(utcDate(y, q * 3, 1));
+      const start = localEpochDay(utcDate(y, q * 3, 1));
+      dayInPeriod = localEpochDay(date) - start;
+      periodLength = localEpochDay(utcDate(y, q * 3 + 3, 1)) - start;
       break;
     }
     case 'month': {
       periodKey = `y${y}m${m}`;
       dayInPeriod = date.getUTCDate() - 1;
+      periodLength = utcDate(y, m + 1, 0).getUTCDate();
       break;
     }
     case 'week': {
       const w = isoWeek(date);
       periodKey = `y${w.year}w${w.week}`;
       dayInPeriod = w.weekday;
+      periodLength = 7;
       break;
     }
     default: {
       const epoch = localEpochDay(date);
       periodKey = `c${Math.floor(epoch / count)}`;
       dayInPeriod = epoch % count;
+      periodLength = count;
     }
   }
 
   const perm = seededPermutation(count, `${salt}|${count}|${periodKey}`);
-  return { index: perm[dayInPeriod % count], cycle, periodKey, dayInPeriod };
+  return { index: perm[dayInPeriod % count], cycle, periodKey, dayInPeriod, periodLength, perm };
+}
+
+/**
+ * Draws another image for today, at random (the user did not like today's one).
+ * Prefers, in order: images not scheduled on any day of the current period and not skipped today
+ * (so "no repeats in the period" still holds), then any image not skipped today, then any image
+ * but the current one. Null when there is no other image.
+ */
+export function pickAnother(pick: DailyPick, count: number, current: number, skipped: Set<number>): number | null {
+  const scheduled = new Set<number>();
+  for (let d = 0; d < Math.min(pick.periodLength, count); d++) scheduled.add(pick.perm[d % count]);
+
+  const free: number[] = [];
+  const notSkipped: number[] = [];
+  const others: number[] = [];
+  for (let i = 0; i < count; i++) {
+    if (i === current) continue;
+    others.push(i);
+    if (skipped.has(i)) continue;
+    notSkipped.push(i);
+    if (!scheduled.has(i)) free.push(i);
+  }
+  const pool = free.length ? free : notSkipped.length ? notSkipped : others;
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
 }
 
 export const CYCLE_LABEL: Record<CycleKind, string> = {

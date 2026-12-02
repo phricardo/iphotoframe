@@ -7,6 +7,7 @@
 - Fotos novas copiadas para o HD entram no sorteio automaticamente.
 - **A foto sempre aparece inteira:** nada é cortado por adivinhação. Quando o formato da foto é diferente do da tela, ela é reduzida até caber, centralizada, sobre uma cópia desfocada dela mesma. Ela só ocupa a tela toda quando já tem o formato da tela (ex.: foto 4:3 no iPad 2, 1024 × 768 ou 768 × 1024) ou quando é uma foto em pé num celular em pé.
 - **Só a foto, quando quiser:** toque (ou clique) na foto para esconder ou mostrar a data e os botões; tocar na data também esconde. O botão de olho no canto inferior direito também esconde. Escondido, a tela fica só com a foto (o aviso para tocar e mostrar some em 15 segundos), e a escolha fica salva no aparelho.
+- **Não gostou da foto de hoje?** Toque em **Outra foto** (canto inferior direito) ou **puxe a tela para baixo** e solte: outra foto é sorteada para o dia. A foto recusada **não é apagada** — só não volta hoje. A troca fica guardada no servidor, então todas as telas passam a mostrar a nova (em até 1 minuto) até a meia-noite.
 - Funciona em qualquer navegador da rede: PC, celular, Smart TV, porta-retrato digital — até iPad 2 (Safari 9).
 
 ---
@@ -639,6 +640,7 @@ O sistema decide sozinho, pela **quantidade de fotos**, por quanto tempo **nenhu
 - A cada novo ciclo, a **ordem é sorteada de novo**.
 - Se houver **mais fotos do que dias** no ciclo, cada ciclo sorteia um **grupo diferente** — com o tempo, todas aparecem.
 - A foto do dia é a **mesma em todos os aparelhos** (TV, celular, PC) e **troca sozinha à meia-noite**.
+- **Sortear outra** (botão *Outra foto* ou puxar a tela para baixo) troca só a foto de hoje. A nova vem, de preferência, das fotos que não estão marcadas para nenhum dia do ciclo atual, para continuar sem repetir. As fotos recusadas hoje não voltam no mesmo dia, e nada é apagado do HD. O servidor guarda essa troca em `.data/today.json`, dentro da pasta do app. No dia seguinte o sorteio normal volta sozinho.
 
 ---
 
@@ -665,10 +667,11 @@ Opções do servidor ([server/index.mjs](server/index.mjs)):
 | `--host` | `HOST` | `0.0.0.0` | Interface de rede |
 | `--rescan` | `RESCAN_MINUTES` | `30` | Minutos entre varreduras do disco (`0` desliga) |
 | `--exclude` | `PHOTOS_EXCLUDE` | — | Regex (sem diferenciar maiúsculas) testada contra o caminho relativo de pastas e fotos, com `/`. Ex.: `(^\|/)_catalogo(/\|$)\|_\d{3}\.[a-z0-9]+$` ignora a pasta `_catalogo` e cópias `_001`, `_002`… |
+| `--state` | `STATE_FILE` | `.data/today.json` (na pasta do app) | Onde guardar a foto sorteada de novo para o dia (`GET`/`POST /api/today`) |
 
 ### Desenvolvimento
 
-O `npm run dev` já inclui a API de fotos (`/api/photos` e `/photos/*`) — basta dizer qual é a pasta com `PHOTOS_DIR`:
+O `npm run dev` já inclui a API de fotos (`/api/photos`, `/api/today` e `/photos/*`) — basta dizer qual é a pasta com `PHOTOS_DIR`:
 
 ```bash
 # Linux / macOS / Git Bash

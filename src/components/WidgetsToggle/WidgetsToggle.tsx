@@ -16,6 +16,24 @@ interface WidgetsToggleProps {
   onToggle: () => void;
   /** changes every time the widgets are hidden, to replay the hint */
   hintKey: number;
+  /** draws another photo for today; omitted when there is no other photo */
+  onReroll?: () => void;
+  rerolling?: boolean;
+}
+
+function ShuffleIcon({ spinning }: { spinning: boolean }) {
+  return (
+    <svg className={spinning ? `${styles.icon} ${styles.spin}` : styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.4 0 2.4-.5 3.2-1.3M13.3 8.3c.8-.8 1.8-1.3 3.2-1.3H21M18 4l3 3-3 3M18 14l3 3-3 3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function EyeOffIcon() {
@@ -35,11 +53,11 @@ function EyeOffIcon() {
 }
 
 /**
- * "Esconder" button in the bottom-right corner, shown only while the widgets are visible: it makes the
- * gesture discoverable (tapping the photo does the same). Once hidden, the screen is just the photo;
- * a hint explains for a few seconds that tapping the screen brings the widgets back.
+ * Buttons in the bottom-right corner, shown only while the widgets are visible: "Outra foto" draws
+ * another photo for today, "Esconder" hides the widgets (tapping the photo does the same). Once hidden,
+ * the screen is just the photo; a hint explains for a few seconds that tapping brings the widgets back.
  */
-export function WidgetsToggle({ hidden, idle, onToggle, hintKey }: WidgetsToggleProps) {
+export function WidgetsToggle({ hidden, idle, onToggle, hintKey, onReroll, rerolling = false }: WidgetsToggleProps) {
   const [hintOn, setHintOn] = useState(false);
 
   useEffect(() => {
@@ -53,6 +71,25 @@ export function WidgetsToggle({ hidden, idle, onToggle, hintKey }: WidgetsToggle
     <>
       {!hidden && (
         <div className={idle ? `${styles.wrap} ${styles.resting}` : styles.wrap}>
+          {onReroll && (
+            <LiquidGlass
+              as="button"
+              radius={999}
+              refraction={9}
+              rgbSplit={1.4}
+              className={styles.button}
+              onClick={onReroll}
+              disabled={rerolling}
+              title="Não gostou? Sorteia outra foto para hoje (ou puxe a tela para baixo)"
+              aria-label="Sortear outra foto para hoje"
+              aria-busy={rerolling || undefined}
+            >
+              <span className={styles.inner}>
+                <ShuffleIcon spinning={rerolling} />
+                <span className={styles.label}>{rerolling ? 'Sorteando…' : 'Outra foto'}</span>
+              </span>
+            </LiquidGlass>
+          )}
           <LiquidGlass
             as="button"
             radius={999}

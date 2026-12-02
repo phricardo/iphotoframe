@@ -1,14 +1,14 @@
 /**
- * iPhotoFrame — biblioteca de fotos (varredura do disco + rotas /api/photos e /photos/*).
+ * iPhotoFrame — biblioteca de fotos (varredura do disco + rotas /api/photos, /api/today e /photos/*).
  *
  * Usada pelo servidor de produção (server/index.mjs) e, no desenvolvimento,
  * pelo plugin do Vite (photoApi), para que `npm run dev` também tenha o modo servidor.
  */
 import { createReadStream } from 'node:fs';
-import { opendir, stat } from 'node:fs/promises';
+import { mkdir, opendir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { handleTime } from './clock.mjs';
+import { handleTime, timePayload } from './clock.mjs';
 
 export const IMAGE_EXT = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 const IGNORED_DIRS = new Set(['lost+found', '$RECYCLE.BIN', 'System Volume Information', 'node_modules']);
@@ -76,6 +76,35 @@ export function notFound(res, code = 404) {
   res.end(code === 403 ? 'Proibido' : code === 400 ? 'Requisição inválida' : 'Não encontrado');
 }
 
+/** Reads a small request body as text; rejects when it is bigger than `limit` bytes. */
+export function readBody(req, limit = 8192) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error('too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function sendJsonBody(req, res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': Buffer.byteLength(body),
+  });
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
 /** Decoded pathname of the request, or null if it is malformed. */
 export function requestPath(req) {
   try {
@@ -102,13 +131,20 @@ export function parseExclude(value, warn = console.warn) {
   }
 }
 
+/** Most photos remembered as "skipped today" (re-drawn away from). */
+const MAX_SKIPPED = 200;
+
 /**
- * @param {{ root: string, rescanMinutes?: number, exclude?: RegExp, log?: (msg: string) => void, warn?: (msg: string) => void }} options
+ * @param {{ root: string, rescanMinutes?: number, exclude?: RegExp, stateFile?: string, log?: (msg: string) => void, warn?: (msg: string) => void }} options
  *   `exclude` is tested against the path relative to `root`, with `/` separators (folders and files).
+ *   `stateFile` keeps today's re-drawn photo (POST /api/today) across restarts; without it, only in memory.
  */
-export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, log = console.log, warn = console.warn }) {
+export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFile, log = console.log, warn = console.warn }) {
   const ROOT = path.resolve(root);
   let library = { name: path.basename(ROOT) || ROOT, count: 0, images: [] };
+  let imageSet = new Set();
+  /** Photo re-drawn for a day: { date: 'YYYY-MM-DD' (São Paulo), name, skipped }. */
+  let today = null;
   let libraryJson = null;
   let libraryGz = null;
   let scanning = false;
@@ -141,6 +177,7 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, log = co
       await walk(ROOT, '', images);
       images.sort(collator.compare);
       library = { name: path.basename(ROOT) || ROOT, count: images.length, images };
+      imageSet = new Set(images);
       libraryJson = Buffer.from(JSON.stringify(library));
       libraryGz = gzipSync(libraryJson);
       log(`[scan] ${images.length} fotos em ${ROOT} (${Date.now() - started} ms)`);
@@ -166,10 +203,75 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, log = co
     res.end(req.method === 'HEAD' ? undefined : body);
   }
 
-  /** Serves /api/photos and /photos/*. Returns false for any other route. */
+  /* ---- today's re-drawn photo ---- */
+
+  async function loadToday() {
+    if (!stateFile) return;
+    try {
+      const data = JSON.parse(await readFile(stateFile, 'utf8'));
+      if (data && typeof data.date === 'string' && typeof data.name === 'string') {
+        today = { date: data.date, name: data.name, skipped: Array.isArray(data.skipped) ? data.skipped : [] };
+      }
+    } catch {
+      today = null; // missing or invalid file: no re-draw
+    }
+  }
+
+  async function saveToday() {
+    if (!stateFile) return;
+    try {
+      await mkdir(path.dirname(stateFile), { recursive: true });
+      const tmp = `${stateFile}.tmp`;
+      await writeFile(tmp, JSON.stringify(today));
+      await rename(tmp, stateFile);
+    } catch (e) {
+      warn(`[hoje] não consegui gravar ${stateFile}: ${e.code ?? e.message}`);
+    }
+  }
+
+  /** Today's state: the re-drawn photo when it is from today and still in the library. */
+  function currentToday() {
+    const date = timePayload().date;
+    if (today && today.date === date && imageSet.has(today.name)) {
+      return { date, name: today.name, skipped: today.skipped.filter((n) => imageSet.has(n)) };
+    }
+    return { date, name: null, skipped: [] };
+  }
+
+  async function handleToday(req, res) {
+    if (req.method === 'GET' || req.method === 'HEAD') return sendJsonBody(req, res, 200, currentToday());
+    if (req.method !== 'POST') {
+      res.writeHead(405, { Allow: 'GET, HEAD, POST' });
+      return res.end();
+    }
+    let data;
+    try {
+      data = JSON.parse(await readBody(req));
+    } catch {
+      return sendJsonBody(req, res, 400, { error: 'invalid body' });
+    }
+    const date = timePayload().date;
+    if (!data || data.date !== date) return sendJsonBody(req, res, 409, { error: 'not today', ...currentToday() });
+    if (typeof data.name !== 'string' || !imageSet.has(data.name)) {
+      return sendJsonBody(req, res, 400, { error: 'unknown photo' });
+    }
+    const skipped = (Array.isArray(data.skipped) ? data.skipped : [])
+      .filter((n) => typeof n === 'string' && imageSet.has(n) && n !== data.name)
+      .slice(-MAX_SKIPPED);
+    today = { date, name: data.name, skipped };
+    await saveToday();
+    log(`[hoje] foto sorteada de novo: ${data.name}`);
+    sendJsonBody(req, res, 200, currentToday());
+  }
+
+  /** Serves /api/photos, /api/today and /photos/*. Returns false for any other route. */
   async function handle(req, res) {
     const pathname = requestPath(req);
     if (pathname === null) return false;
+    if (pathname === '/api/today') {
+      await handleToday(req, res);
+      return true;
+    }
     const isApi = pathname === '/api/photos';
     const isPhoto = pathname.startsWith('/photos/');
     if (!isApi && !isPhoto) return false;
@@ -200,6 +302,7 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, log = co
 
   /** First scan, then rescans every `rescanMinutes` (0 disables). */
   async function start() {
+    await loadToday();
     await scan();
     if (rescanMinutes > 0 && !timer) {
       timer = setInterval(() => void scan().catch((e) => warn(`[scan] ${e}`)), rescanMinutes * 60_000);
@@ -247,6 +350,7 @@ export function photoApi() {
       root,
       rescanMinutes: Number(env.RESCAN_MINUTES ?? 30),
       exclude,
+      stateFile: path.resolve(env.STATE_FILE?.trim() || path.join(process.cwd(), '.data', 'today.json')),
       log: (m) => logger.info(m, { timestamp: true }),
       warn: (m) => logger.warn(m, { timestamp: true }),
     });

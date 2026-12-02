@@ -3,6 +3,8 @@
   right: var(--edge);
   bottom: var(--edge);
   z-index: 10;
+  display: flex;
+  gap: var(--space-2);
   transition: opacity var(--duration-medium) var(--ease-out);
 }
 
@@ -18,6 +20,10 @@
 
 .button:active {
   filter: brightness(0.92);
+}
+
+.button:disabled {
+  cursor: progress;
 }
 
 .inner {
@@ -36,6 +42,22 @@
   height: 20px;
   flex: none;
   filter: drop-shadow(0 1px 2px var(--glass-icon-shadow));
+}
+
+/* Drawing another photo. */
+.spin {
+  -webkit-animation: spin 900ms linear infinite;
+  animation: spin 900ms linear infinite;
+}
+
+@-webkit-keyframes spin {
+  from { -webkit-transform: rotate(0deg); transform: rotate(0deg); }
+  to { -webkit-transform: rotate(360deg); transform: rotate(360deg); }
+}
+
+@keyframes spin {
+  from { -webkit-transform: rotate(0deg); transform: rotate(0deg); }
+  to { -webkit-transform: rotate(360deg); transform: rotate(360deg); }
 }
 
 /* Hint shown right after hiding (removed after 15s by WidgetsToggle.tsx). */
@@ -75,6 +97,7 @@
 }
 
 /* Safari < 14.1 (iPad 2): no flex gap (class set by src/lib/compat.ts). */
-:global(.no-flex-gap) .inner > * + * {
+:global(.no-flex-gap) .inner > * + *,
+:global(.no-flex-gap) .wrap > * + * {
   margin-left: var(--space-2);
 }

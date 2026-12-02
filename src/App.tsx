@@ -2,12 +2,14 @@ import { useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Backdrop } from './components/Backdrop/Backdrop';
 import { DateWidget } from './components/DateWidget/DateWidget';
 import { FolderButton } from './components/FolderButton/FolderButton';
+import { PullIndicator } from './components/PullIndicator/PullIndicator';
 import { WelcomePanel } from './components/WelcomePanel/WelcomePanel';
 import { WidgetsToggle } from './components/WidgetsToggle/WidgetsToggle';
 import { useDailyImage } from './hooks/useDailyImage';
 import { useIdle } from './hooks/useIdle';
 import { useImageFolder } from './hooks/useImageFolder';
 import { useNow } from './hooks/useNow';
+import { usePullToReroll } from './hooks/usePullToReroll';
 import { useWidgetsHidden } from './hooks/useWidgetsHidden';
 import { CYCLE_LABEL } from './lib/dailyPicker';
 import { defaultBackdropUrl } from './lib/defaultBackdrop';
@@ -59,6 +61,16 @@ export default function App() {
     if (hit === 'widget') setHidden(true);
     else if (hit === 'photo') setHidden(!hidden);
   };
+  // Didn't like today's photo? Draw another one: "Outra foto" button or pull the screen down.
+  const canReroll = !!ready && daily.canReroll;
+  const mainRef = useRef<HTMLElement>(null);
+  const [pulled, setPulled] = useState(false);
+  const pullDistance = usePullToReroll(mainRef, canReroll, () => {
+    setPulled(true);
+    const done = () => setPulled(false);
+    daily.reroll().then(done, done);
+  });
+
   const count = folder.folder?.images.length ?? 0;
   const caption = daily.pick
     ? `${count} ${count === 1 ? 'foto' : 'fotos'} · sem repetir no ${CYCLE_LABEL[daily.pick.cycle]}`
@@ -66,7 +78,12 @@ export default function App() {
 
   return (
     <Backdrop src={(ready && daily.url) || fallbackSrc} alt={daily.name ?? ''}>
-      <main className={ready && idle ? `${styles.app} ${styles.idle}` : styles.app} onClick={onScreenClick}>
+      <main
+        ref={mainRef}
+        className={ready && idle ? `${styles.app} ${styles.idle}` : styles.app}
+        onClick={onScreenClick}
+      >
+        {canReroll && <PullIndicator distance={pullDistance} busy={pulled} />}
         {ready ? (
           // Server mode: the folder is fixed configuration, so there is nothing to change here.
           !folder.folder!.fixed && (
@@ -90,7 +107,16 @@ export default function App() {
           )
         )}
         <DateWidget now={now} hidden={hidden} hideable={!!ready} />
-        {ready && <WidgetsToggle hidden={hidden} idle={idle} onToggle={() => setHidden(!hidden)} hintKey={hintKey} />}
+        {ready && (
+          <WidgetsToggle
+            hidden={hidden}
+            idle={idle}
+            onToggle={() => setHidden(!hidden)}
+            hintKey={hintKey}
+            onReroll={canReroll ? () => void daily.reroll() : undefined}
+            rerolling={daily.rerolling}
+          />
+        )}
       </main>
 
       <input
