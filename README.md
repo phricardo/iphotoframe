@@ -597,6 +597,8 @@ sudo systemctl restart iphotoframe
 | **Desligar a regra de exclusão** | `cd /opt/iphotoframe && sudo bash deploy/install.sh /media/fotos 8080` |
 | Ver a regra em uso | `cat /etc/iphotoframe.env` |
 | **Atualizar o app** | `cd /opt/iphotoframe && git pull && sudo bash deploy/install.sh /media/fotos` |
+| Instalar dependências + compilar (rápido) | `npm run setup` |
+| **Checar pendrive + compilar + reiniciar** | `npm run deploy -- phdrive` (troque `phdrive` pelo nome em `/mnt/`; sem nome usa `phdrive`) |
 | Desinstalar | `sudo systemctl disable --now iphotoframe && sudo rm /etc/systemd/system/iphotoframe.service /etc/iphotoframe.env && sudo rm -rf /opt/iphotoframe` |
 
 > ⚠️ **O instalador sempre grava a configuração completa.** Se você usa a regra de exclusão (7.1), **repita-a** ao trocar a pasta, a porta ou atualizar o app — senão ela é desligada. Ex.:

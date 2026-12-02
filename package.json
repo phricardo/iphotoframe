@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "start": "node server/index.mjs",
-    "serve": "npm run build && vite preview --host"
+    "serve": "npm run build && vite preview --host",
+    "setup": "npm install --prefer-offline --no-audit --no-fund && npm run build",
+    "deploy": "sh -c 'mountpoint \"/mnt/${1:-phdrive}\" && npm run setup && sudo systemctl restart iphotoframe && systemctl is-active iphotoframe' --"
   },
   "dependencies": {
     "react": "^18.3.1",
