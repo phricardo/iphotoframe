@@ -8,13 +8,17 @@ import {
   postServerToday,
   readLocalToday,
   sameOverride,
+  subscribeServerToday,
   withSkipped,
   writeLocalToday,
   type ServerToday,
   type TodayOverride,
 } from '../lib/todayOverride';
 
-/** How often a screen checks whether another one re-drew or turned today's photo (server mode). */
+/**
+ * Safety net only: changes arrive in real time through /api/events. The poll covers a stream that
+ * died silently (e.g. iPad asleep) until EventSource reconnects.
+ */
 const POLL_MS = 60_000;
 /** How long a "could not turn" message stays. */
 const ERROR_MS = 6000;
@@ -60,7 +64,9 @@ export function useDailyImage(folder: ImageFolder | null, now: Date): DailyImage
     return map;
   }, [folder]);
 
-  // Photo re-drawn for today, from the server (polled, so every screen follows) or this browser.
+  // Photo re-drawn for today. Server mode: the server is the source of truth and pushes every change
+  // to all open screens at once (/api/events); this screen only shows what the server answers.
+  // Browser mode: kept in this browser.
   const [override, setOverride] = useState<TodayOverride | null>(null);
   const [serverCanRotate, setServerCanRotate] = useState(false);
   const [revs, setRevs] = useState<Record<string, number>>({});
@@ -71,6 +77,15 @@ export function useDailyImage(folder: ImageFolder | null, now: Date): DailyImage
       setRevs((prev) => (sameRevs(prev, o.revs) ? prev : o.revs));
     }
   }, []);
+  // Bumped by every pushed state (event or POST reply), so a slower poll reply never undoes a newer one.
+  const pushes = useRef(0);
+  const push = useCallback(
+    (o: ServerToday) => {
+      pushes.current++;
+      apply(o);
+    },
+    [apply],
+  );
 
   useEffect(() => {
     if (!folder) {
@@ -82,10 +97,15 @@ export function useDailyImage(folder: ImageFolder | null, now: Date): DailyImage
       return;
     }
     let alive = true;
-    const load = () =>
+    const unsubscribe = subscribeServerToday((o) => {
+      if (alive) push(o);
+    });
+    const load = () => {
+      const seen = pushes.current;
       void fetchServerToday().then((o) => {
-        if (alive && o) apply(o);
+        if (alive && o && pushes.current === seen) apply(o);
       });
+    };
     load();
     const timer = window.setInterval(load, POLL_MS);
     const onVisible = () => {
@@ -94,10 +114,11 @@ export function useDailyImage(folder: ImageFolder | null, now: Date): DailyImage
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
+      unsubscribe();
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [folder, server, today, apply]);
+  }, [folder, server, today, apply, push]);
 
   const active = override && override.date === todayIso ? override : null;
   const overrideIndex = active?.name != null ? indexByName.get(active.name) : undefined;
@@ -124,7 +145,7 @@ export function useDailyImage(folder: ImageFolder | null, now: Date): DailyImage
     try {
       if (server) {
         const saved = await postServerToday(o);
-        if (saved) apply(saved);
+        if (saved) push(saved); // the server answer (all other screens get it via /api/events)
       } else {
         writeLocalToday(folder.name, o);
         apply(o);
@@ -133,7 +154,7 @@ export function useDailyImage(folder: ImageFolder | null, now: Date): DailyImage
       busy.current = false;
       setRerolling(false);
     }
-  }, [folder, pick, index, active, indexByName, count, todayIso, server, apply]);
+  }, [folder, pick, index, active, indexByName, count, todayIso, server, apply, push]);
 
   // Turn today's photo: the server fixes the file on disk; ?v=<rev> makes every screen reload it.
   const [rotating, setRotating] = useState(false);
@@ -150,6 +171,7 @@ export function useDailyImage(folder: ImageFolder | null, now: Date): DailyImage
       const r = await postRotate(entry.name, 90);
       if ('rev' in r) {
         const rev = r.rev;
+        pushes.current++;
         setRevs((prev) => ({ ...prev, [entry.name]: rev }));
       } else {
         setRotateError(`Não foi possível girar: ${r.error}`);

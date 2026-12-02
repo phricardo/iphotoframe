@@ -46,23 +46,51 @@ export interface ServerToday extends TodayOverride {
   revs: Record<string, number>;
 }
 
+/** Server state from a JSON reply or an event, or null when malformed. */
+function parseServerToday(raw: unknown): ServerToday | null {
+  const data = raw as Partial<ServerToday> | null;
+  const o = parse(data);
+  if (!o || !data) return null;
+  const revs: Record<string, number> = {};
+  if (data.revs && typeof data.revs === 'object') {
+    Object.keys(data.revs).forEach((k) => {
+      const v = (data.revs as Record<string, unknown>)[k];
+      if (typeof v === 'number') revs[k] = v;
+    });
+  }
+  return { ...o, canRotate: data.canRotate === true, revs };
+}
+
 async function readJson(res: Response): Promise<ServerToday | null> {
   if (!res.headers.get('content-type')?.includes('application/json')) return null;
   try {
-    const data = (await res.json()) as Partial<ServerToday>;
-    const o = parse(data);
-    if (!o) return null;
-    const revs: Record<string, number> = {};
-    if (data.revs && typeof data.revs === 'object') {
-      Object.keys(data.revs).forEach((k) => {
-        const v = (data.revs as Record<string, unknown>)[k];
-        if (typeof v === 'number') revs[k] = v;
-      });
-    }
-    return { ...o, canRotate: data.canRotate === true, revs };
+    return parseServerToday(await res.json());
   } catch {
     return null;
   }
+}
+
+/**
+ * Real time: the server pushes today's state (GET /api/events, Server-Sent Events) as soon as any
+ * screen re-draws or turns the photo. EventSource reconnects by itself; returns the unsubscribe.
+ */
+export function subscribeServerToday(onChange: (o: ServerToday) => void): () => void {
+  if (typeof window === 'undefined' || typeof window.EventSource !== 'function') return () => undefined;
+  let source: EventSource;
+  try {
+    source = new EventSource('/api/events');
+  } catch {
+    return () => undefined;
+  }
+  source.onmessage = (e: MessageEvent) => {
+    try {
+      const o = parseServerToday(JSON.parse(String(e.data)));
+      if (o) onChange(o);
+    } catch {
+      /* malformed event: ignore */
+    }
+  };
+  return () => source.close();
 }
 
 /**

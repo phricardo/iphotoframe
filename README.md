@@ -7,8 +7,8 @@
 - Fotos novas copiadas para o HD entram no sorteio automaticamente.
 - **A foto sempre aparece inteira:** nada é cortado por adivinhação. Quando o formato da foto é diferente do da tela, ela é reduzida até caber, centralizada, sobre uma cópia desfocada dela mesma. Ela só ocupa a tela toda quando já tem o formato da tela (ex.: foto 4:3 no iPad 2, 1024 × 768 ou 768 × 1024) ou quando é uma foto em pé num celular em pé.
 - **Só a foto, quando quiser:** toque (ou clique) na foto para esconder ou mostrar a data e os botões; tocar na data também esconde. O botão de olho no canto inferior direito também esconde. Escondido, a tela fica só com a foto (o aviso para tocar e mostrar some em 15 segundos), e a escolha fica salva no aparelho.
-- **Não gostou da foto de hoje?** Toque em **Outra foto** (canto inferior direito) ou **puxe a tela para baixo** e solte: outra foto é sorteada para o dia. A foto recusada **não é apagada** — só não volta hoje. A troca fica guardada no servidor, então todas as telas passam a mostrar a nova (em até 1 minuto) até a meia-noite.
-- **Foto deitada?** Toque em **Girar**: ela gira 90° no sentido horário (toque de novo até ficar em pé). O servidor **corrige o próprio arquivo no HD**, sem perder qualidade e mantendo a data e os dados da câmera. Com o tempo, todas as fotos ficam certas, em qualquer aparelho ou programa. Funciona com fotos JPEG e precisa do `jpegtran` (o instalador já coloca).
+- **Não gostou da foto de hoje?** Toque em **Outra foto** (canto inferior direito) ou **puxe a tela para baixo** e solte: outra foto é sorteada para o dia. A foto recusada **não é apagada** — só não volta hoje. A troca fica guardada no servidor e vai **na hora** para todas as telas abertas (TV, iPad, celular), até a meia-noite.
+- **Foto deitada?** Toque em **Girar**: ela gira 90° no sentido horário (toque de novo até ficar em pé). O servidor **corrige o próprio arquivo no HD**, sem perder qualidade e mantendo a data e os dados da câmera. Todas as telas abertas mostram a foto girada na hora, e com o tempo todas as fotos ficam certas, em qualquer aparelho ou programa. Funciona com fotos JPEG e precisa do `jpegtran` (o instalador já coloca).
 - Funciona em qualquer navegador da rede: PC, celular, Smart TV, porta-retrato digital — até iPad 2 (Safari 9).
 
 ---
@@ -676,7 +676,7 @@ Opções do servidor ([server/index.mjs](server/index.mjs)):
 
 ### Desenvolvimento
 
-O `npm run dev` já inclui a API de fotos (`/api/photos`, `/api/today`, `/api/rotate` e `/photos/*`) — basta dizer qual é a pasta com `PHOTOS_DIR`:
+O `npm run dev` já inclui a API de fotos (`/api/photos`, `/api/today`, `/api/rotate`, `/api/events` e `/photos/*`) — basta dizer qual é a pasta com `PHOTOS_DIR`:
 
 ```bash
 # Linux / macOS / Git Bash

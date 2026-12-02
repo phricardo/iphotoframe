@@ -153,6 +153,9 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFil
   /** Turned photos: name → revision, appended as ?v= by the clients to reload them. */
   const revs = new Map();
   const rotating = new Set();
+  /** Open GET /api/events streams: every screen showing the app. */
+  const clients = new Set();
+  let heartbeat = null;
   let libraryJson = null;
   let libraryGz = null;
   let scanning = false;
@@ -189,6 +192,7 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFil
       libraryJson = Buffer.from(JSON.stringify(library));
       libraryGz = gzipSync(libraryJson);
       log(`[scan] ${images.length} fotos em ${ROOT} (${Date.now() - started} ms)`);
+      broadcast(); // a re-drawn or turned photo may be gone
     } finally {
       scanning = false;
     }
@@ -247,6 +251,42 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFil
     return { date, name: null, skipped: [], ...extra };
   }
 
+  /* ---- real time: Server-Sent Events (EventSource works on Safari 9 / iPad 2) ---- */
+
+  /** Sends today's state to every open screen. */
+  function broadcast() {
+    if (!clients.size) return;
+    const msg = `data: ${JSON.stringify(currentToday())}\n\n`;
+    for (const res of clients) res.write(msg);
+  }
+
+  function handleEvents(req, res) {
+    if (req.method !== 'GET') {
+      res.writeHead(405, { Allow: 'GET' });
+      return res.end();
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no', // no buffering behind nginx
+    });
+    // Reconnect after 3 s when the connection drops; the current state goes out right away.
+    res.write(`retry: 3000\ndata: ${JSON.stringify(currentToday())}\n\n`);
+    clients.add(res);
+    req.socket.setKeepAlive?.(true);
+    const drop = () => clients.delete(res);
+    req.on('close', drop);
+    res.on('error', drop);
+    if (!heartbeat) {
+      // Comment lines keep proxies and sleeping Safari from closing an idle stream.
+      heartbeat = setInterval(() => {
+        for (const c of clients) c.write(': ping\n\n');
+      }, 25_000);
+      heartbeat.unref();
+    }
+  }
+
   /* ---- turn a photo (fixed on disk) ---- */
 
   async function handleRotate(req, res) {
@@ -288,6 +328,7 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFil
     while (revs.size > MAX_REVS) revs.delete(revs.keys().next().value);
     log(`[girar] ${name} (${degrees}°)`);
     sendJsonBody(req, res, 200, { name, rev });
+    broadcast();
   }
 
   async function handleToday(req, res) {
@@ -314,12 +355,17 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFil
     await saveToday();
     log(`[hoje] foto sorteada de novo: ${data.name}`);
     sendJsonBody(req, res, 200, currentToday());
+    broadcast();
   }
 
-  /** Serves /api/photos, /api/today, /api/rotate and /photos/*. Returns false for any other route. */
+  /** Serves /api/photos, /api/today, /api/rotate, /api/events and /photos/*. Returns false for any other route. */
   async function handle(req, res) {
     const pathname = requestPath(req);
     if (pathname === null) return false;
+    if (pathname === '/api/events') {
+      handleEvents(req, res);
+      return true;
+    }
     if (pathname === '/api/today') {
       await handleToday(req, res);
       return true;
@@ -370,6 +416,10 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFil
   function stop() {
     if (timer) clearInterval(timer);
     timer = null;
+    if (heartbeat) clearInterval(heartbeat);
+    heartbeat = null;
+    for (const res of clients) res.end();
+    clients.clear();
   }
 
   return { root: ROOT, scan, start, stop, handle };

@@ -93,4 +93,11 @@ server.listen(PORT, HOST, () => {
 
 await library.start();
 
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)));
+// Open event streams (/api/events) never end on their own: close them, or shutdown would hang.
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    library.stop();
+    server.close(() => process.exit(0));
+    server.closeAllConnections?.();
+  });
+}
