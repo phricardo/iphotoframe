@@ -8,6 +8,7 @@
 - **A foto sempre aparece inteira:** nada é cortado por adivinhação. Quando o formato da foto é diferente do da tela, ela é reduzida até caber, centralizada, sobre uma cópia desfocada dela mesma. Ela só ocupa a tela toda quando já tem o formato da tela (ex.: foto 4:3 no iPad 2, 1024 × 768 ou 768 × 1024) ou quando é uma foto em pé num celular em pé.
 - **Só a foto, quando quiser:** toque (ou clique) na foto para esconder ou mostrar a data e os botões; tocar na data também esconde. O botão de olho no canto inferior direito também esconde. Escondido, a tela fica só com a foto (o aviso para tocar e mostrar some em 15 segundos), e a escolha fica salva no aparelho.
 - **Não gostou da foto de hoje?** Toque em **Outra foto** (canto inferior direito) ou **puxe a tela para baixo** e solte: outra foto é sorteada para o dia. A foto recusada **não é apagada** — só não volta hoje. A troca fica guardada no servidor, então todas as telas passam a mostrar a nova (em até 1 minuto) até a meia-noite.
+- **Foto deitada?** Toque em **Girar**: ela gira 90° no sentido horário (toque de novo até ficar em pé). O servidor **corrige o próprio arquivo no HD**, sem perder qualidade e mantendo a data e os dados da câmera. Com o tempo, todas as fotos ficam certas, em qualquer aparelho ou programa. Funciona com fotos JPEG e precisa do `jpegtran` (o instalador já coloca).
 - Funciona em qualquer navegador da rede: PC, celular, Smart TV, porta-retrato digital — até iPad 2 (Safari 9).
 
 ---
@@ -341,6 +342,8 @@ sudo chown -R $USER:$USER /media/fotos
 
 (Em exFAT e NTFS isso já foi resolvido pelo `uid=1000,gid=1000` no fstab.)
 
+> 💡 O app **só grava no HD quando você toca em Girar** (para corrigir uma foto deitada). Sem permissão de escrita, todo o resto funciona normalmente; só o Girar avisa que não conseguiu.
+
 ### 6.7 Teste final: reinicie
 
 ```bash
@@ -392,9 +395,10 @@ A regra fica salva em `/etc/iphotoframe.env`. Para **mudar** a regra, rode o ins
 ### 7.2 O que o instalador faz
 
 1. Verificar se o Node.js está instalado.
-2. Baixar as dependências e compilar o app (pode levar alguns minutos — normal, principalmente no Raspberry Pi).
-3. Criar o serviço **`iphotoframe`**, que liga sozinho junto com o computador.
-4. Mostrar o endereço para acessar:
+2. Instalar o `jpegtran` (pacote `libjpeg-turbo-progs`), usado pelo botão **Girar** para corrigir fotos deitadas sem perder qualidade. Ele também avisa se o seu usuário não puder gravar na pasta das fotos.
+3. Baixar as dependências e compilar o app (pode levar alguns minutos — normal, principalmente no Raspberry Pi).
+4. Criar o serviço **`iphotoframe`**, que liga sozinho junto com o computador.
+5. Mostrar o endereço para acessar:
 
 ```
 Pronto! iPhotoFrame rodando:
@@ -668,10 +672,11 @@ Opções do servidor ([server/index.mjs](server/index.mjs)):
 | `--rescan` | `RESCAN_MINUTES` | `30` | Minutos entre varreduras do disco (`0` desliga) |
 | `--exclude` | `PHOTOS_EXCLUDE` | — | Regex (sem diferenciar maiúsculas) testada contra o caminho relativo de pastas e fotos, com `/`. Ex.: `(^\|/)_catalogo(/\|$)\|_\d{3}\.[a-z0-9]+$` ignora a pasta `_catalogo` e cópias `_001`, `_002`… |
 | `--state` | `STATE_FILE` | `.data/today.json` (na pasta do app) | Onde guardar a foto sorteada de novo para o dia (`GET`/`POST /api/today`) |
+| — | `JPEGTRAN` | `jpegtran` (no PATH) | Programa usado pelo botão **Girar** (`POST /api/rotate`). Sem ele, o Girar fica desligado |
 
 ### Desenvolvimento
 
-O `npm run dev` já inclui a API de fotos (`/api/photos`, `/api/today` e `/photos/*`) — basta dizer qual é a pasta com `PHOTOS_DIR`:
+O `npm run dev` já inclui a API de fotos (`/api/photos`, `/api/today`, `/api/rotate` e `/photos/*`) — basta dizer qual é a pasta com `PHOTOS_DIR`:
 
 ```bash
 # Linux / macOS / Git Bash

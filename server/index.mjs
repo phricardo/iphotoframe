@@ -4,7 +4,7 @@
  *
  *   node server/index.mjs --dir /media/hd/fotos [--port 8080] [--host 0.0.0.0] [--rescan 30] [--exclude <regex>] [--state <arquivo>]
  *
- * Também aceita as variáveis PHOTOS_DIR, PORT, HOST, RESCAN_MINUTES, PHOTOS_EXCLUDE, STATE_FILE.
+ * Também aceita as variáveis PHOTOS_DIR, PORT, HOST, RESCAN_MINUTES, PHOTOS_EXCLUDE, STATE_FILE, JPEGTRAN.
  * --state: onde guardar a foto sorteada de novo para o dia (padrão: .data/today.json no app).
  * --exclude: regex (sem diferenciar maiúsculas) testada contra o caminho relativo das
  * pastas e fotos, com "/" — ex.: '(^|/)_catalogo(/|$)|_\d{3}\.[a-z0-9]+$' ignora cópias _001.
@@ -14,7 +14,8 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleTime } from './clock.mjs';
-import { createPhotoLibrary, notFound, parseExclude, requestPath, safeJoin, sendFile } from './photoLibrary.mjs';
+import { findJpegtran } from './jpegRotate.mjs';
+import { createPhotoLibrary, notFound, parseExclude, requestPath, rotateStatus, safeJoin, sendFile } from './photoLibrary.mjs';
 
 /* ---------------- config ---------------- */
 
@@ -43,7 +44,17 @@ const STATE_FILE = path.resolve(arg('state') ?? process.env.STATE_FILE ?? path.j
 const EXCLUDE = parseExclude(arg('exclude') ?? process.env.PHOTOS_EXCLUDE);
 if (EXCLUDE) console.log(`Excluindo: ${EXCLUDE}`);
 
-const library = createPhotoLibrary({ root: ROOT, rescanMinutes: RESCAN_MIN, exclude: EXCLUDE, stateFile: STATE_FILE });
+// "Girar": turns JPEGs on disk losslessly with jpegtran (package libjpeg-turbo-progs).
+const JPEGTRAN = await findJpegtran();
+console.log(rotateStatus(JPEGTRAN));
+
+const library = createPhotoLibrary({
+  root: ROOT,
+  rescanMinutes: RESCAN_MIN,
+  exclude: EXCLUDE,
+  stateFile: STATE_FILE,
+  jpegtran: JPEGTRAN,
+});
 
 /* ---------------- http ---------------- */
 

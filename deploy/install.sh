@@ -41,6 +41,20 @@ NPM_BIN="$(dirname "$NODE_BIN")/npm"
 
 sudo -u "$RUN_USER" test -r "$PHOTOS_DIR" || die "o usuário $RUN_USER não consegue ler $PHOTOS_DIR"
 
+# Botão "Girar": o servidor corrige a foto no HD, sem perda de qualidade, com o jpegtran.
+if ! command -v jpegtran >/dev/null 2>&1; then
+  if command -v apt-get >/dev/null 2>&1; then
+    echo "==> Instalando o jpegtran (para girar fotos sem perda)"
+    apt-get install -y libjpeg-turbo-progs || echo "Aviso: não consegui instalar libjpeg-turbo-progs; o botão Girar fica desligado."
+  else
+    echo "Aviso: instale o jpegtran (libjpeg-turbo) para ligar o botão Girar."
+  fi
+fi
+if ! sudo -u "$RUN_USER" test -w "$PHOTOS_DIR"; then
+  echo "Aviso: o usuário $RUN_USER não pode gravar em $PHOTOS_DIR — o botão Girar não vai conseguir corrigir as fotos."
+  echo "       Para liberar (ext4): sudo chown -R $RUN_USER: \"$PHOTOS_DIR\""
+fi
+
 echo "==> Instalando dependências e compilando (usuário $RUN_USER)"
 cd "$APP_DIR"
 if [[ -f package-lock.json ]]; then

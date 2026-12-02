@@ -38,17 +38,55 @@ export function withSkipped(skipped: string[], name: string): string[] {
 
 /* ---------- server ---------- */
 
-async function readJson(res: Response): Promise<TodayOverride | null> {
+/** What GET/POST /api/today answers: today's override plus server features. */
+export interface ServerToday extends TodayOverride {
+  /** the server can turn JPEG photos on disk (jpegtran installed) */
+  canRotate: boolean;
+  /** turned photos: name → revision, to reload them (?v=) */
+  revs: Record<string, number>;
+}
+
+async function readJson(res: Response): Promise<ServerToday | null> {
   if (!res.headers.get('content-type')?.includes('application/json')) return null;
   try {
-    return parse(await res.json());
+    const data = (await res.json()) as Partial<ServerToday>;
+    const o = parse(data);
+    if (!o) return null;
+    const revs: Record<string, number> = {};
+    if (data.revs && typeof data.revs === 'object') {
+      Object.keys(data.revs).forEach((k) => {
+        const v = (data.revs as Record<string, unknown>)[k];
+        if (typeof v === 'number') revs[k] = v;
+      });
+    }
+    return { ...o, canRotate: data.canRotate === true, revs };
   } catch {
     return null;
   }
 }
 
+/**
+ * Turns a photo `degrees` clockwise on the server's disk (JPEG only).
+ * Returns its new revision, or an error message for the screen.
+ */
+export async function postRotate(name: string, degrees: 90 | 180 | 270): Promise<{ rev: number } | { error: string }> {
+  try {
+    const res = await fetch('/api/rotate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, degrees }),
+      cache: 'no-store',
+    });
+    const data = (await res.json().catch(() => null)) as { rev?: unknown; error?: unknown } | null;
+    if (res.ok && data && typeof data.rev === 'number') return { rev: data.rev };
+    return { error: data && typeof data.error === 'string' ? data.error : 'não foi possível girar a foto' };
+  } catch {
+    return { error: 'sem conexão com o servidor' };
+  }
+}
+
 /** Today's state on the server, or null when unreachable. */
-export async function fetchServerToday(): Promise<TodayOverride | null> {
+export async function fetchServerToday(): Promise<ServerToday | null> {
   try {
     const res = await fetch('/api/today', { cache: 'no-store' });
     return res.ok ? await readJson(res) : null;
@@ -61,7 +99,7 @@ export async function fetchServerToday(): Promise<TodayOverride | null> {
  * Stores today's new photo on the server. Returns the server's state (on 409, the day changed:
  * the server answers with the new day's state), or null when it failed.
  */
-export async function postServerToday(o: TodayOverride): Promise<TodayOverride | null> {
+export async function postServerToday(o: TodayOverride): Promise<ServerToday | null> {
   try {
     const res = await fetch('/api/today', {
       method: 'POST',

@@ -19,6 +19,26 @@ interface WidgetsToggleProps {
   /** draws another photo for today; omitted when there is no other photo */
   onReroll?: () => void;
   rerolling?: boolean;
+  /** turns today's photo 90° clockwise on disk; omitted when not possible */
+  onRotate?: () => void;
+  rotating?: boolean;
+  /** why the last turn failed */
+  rotateError?: string | null;
+}
+
+function RotateIcon({ spinning }: { spinning: boolean }) {
+  return (
+    <svg className={spinning ? `${styles.icon} ${styles.spin}` : styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function ShuffleIcon({ spinning }: { spinning: boolean }) {
@@ -53,11 +73,22 @@ function EyeOffIcon() {
 }
 
 /**
- * Buttons in the bottom-right corner, shown only while the widgets are visible: "Outra foto" draws
- * another photo for today, "Esconder" hides the widgets (tapping the photo does the same). Once hidden,
- * the screen is just the photo; a hint explains for a few seconds that tapping brings the widgets back.
+ * Buttons in the bottom-right corner, shown only while the widgets are visible: "Girar" turns today's
+ * photo (fixed on the server's disk), "Outra foto" draws another photo for today, "Esconder" hides the
+ * widgets (tapping the photo does the same). Once hidden, the screen is just the photo; a hint explains
+ * for a few seconds that tapping brings the widgets back.
  */
-export function WidgetsToggle({ hidden, idle, onToggle, hintKey, onReroll, rerolling = false }: WidgetsToggleProps) {
+export function WidgetsToggle({
+  hidden,
+  idle,
+  onToggle,
+  hintKey,
+  onReroll,
+  rerolling = false,
+  onRotate,
+  rotating = false,
+  rotateError = null,
+}: WidgetsToggleProps) {
   const [hintOn, setHintOn] = useState(false);
 
   useEffect(() => {
@@ -71,6 +102,25 @@ export function WidgetsToggle({ hidden, idle, onToggle, hintKey, onReroll, rerol
     <>
       {!hidden && (
         <div className={idle ? `${styles.wrap} ${styles.resting}` : styles.wrap}>
+          {onRotate && (
+            <LiquidGlass
+              as="button"
+              radius={999}
+              refraction={9}
+              rgbSplit={1.4}
+              className={styles.button}
+              onClick={onRotate}
+              disabled={rotating}
+              title="Foto deitada? Gira 90° no sentido horário e corrige o arquivo no HD"
+              aria-label="Girar a foto 90 graus no sentido horário"
+              aria-busy={rotating || undefined}
+            >
+              <span className={styles.inner}>
+                <RotateIcon spinning={rotating} />
+                <span className={styles.label}>{rotating ? 'Girando…' : 'Girar'}</span>
+              </span>
+            </LiquidGlass>
+          )}
           {onReroll && (
             <LiquidGlass
               as="button"
@@ -106,6 +156,12 @@ export function WidgetsToggle({ hidden, idle, onToggle, hintKey, onReroll, rerol
             </span>
           </LiquidGlass>
         </div>
+      )}
+
+      {rotateError && (
+        <p className={styles.error} role="alert">
+          {rotateError}
+        </p>
       )}
 
       {hidden && hintOn && (

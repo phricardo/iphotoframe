@@ -4,16 +4,24 @@ import { dayKey, isoDate } from '../lib/dateFormat';
 import type { ImageFolder } from '../lib/folderStore';
 import {
   fetchServerToday,
+  postRotate,
   postServerToday,
   readLocalToday,
   sameOverride,
   withSkipped,
   writeLocalToday,
+  type ServerToday,
   type TodayOverride,
 } from '../lib/todayOverride';
 
-/** How often a screen checks whether another one re-drew today's photo (server mode). */
+/** How often a screen checks whether another one re-drew or turned today's photo (server mode). */
 const POLL_MS = 60_000;
+/** How long a "could not turn" message stays. */
+const ERROR_MS = 6000;
+
+const JPEG = /\.jpe?g$/i;
+
+const sameRevs = (a: Record<string, number>, b: Record<string, number>) => JSON.stringify(a) === JSON.stringify(b);
 
 export interface DailyImage {
   url: string | null;
@@ -24,6 +32,13 @@ export interface DailyImage {
   /** Draws another random photo for today (kept by the server in server mode). */
   reroll: () => Promise<void>;
   rerolling: boolean;
+  /** Today's photo can be turned on the server's disk (server mode, jpegtran, JPEG). */
+  canRotate: boolean;
+  /** Turns today's photo 90° clockwise, fixing the file on disk. */
+  rotate: () => Promise<void>;
+  rotating: boolean;
+  /** Why the last turn failed (cleared after a few seconds). */
+  rotateError: string | null;
 }
 
 /** Resolves today's image to an object URL; changes automatically at midnight or when re-drawn. */
@@ -47,8 +62,14 @@ export function useDailyImage(folder: ImageFolder | null, now: Date): DailyImage
 
   // Photo re-drawn for today, from the server (polled, so every screen follows) or this browser.
   const [override, setOverride] = useState<TodayOverride | null>(null);
-  const apply = useCallback((o: TodayOverride | null) => {
+  const [serverCanRotate, setServerCanRotate] = useState(false);
+  const [revs, setRevs] = useState<Record<string, number>>({});
+  const apply = useCallback((o: TodayOverride | ServerToday | null) => {
     setOverride((prev) => (sameOverride(prev, o) ? prev : o));
+    if (o && 'revs' in o) {
+      setServerCanRotate(o.canRotate);
+      setRevs((prev) => (sameRevs(prev, o.revs) ? prev : o.revs));
+    }
   }, []);
 
   useEffect(() => {
@@ -114,6 +135,38 @@ export function useDailyImage(folder: ImageFolder | null, now: Date): DailyImage
     }
   }, [folder, pick, index, active, indexByName, count, todayIso, server, apply]);
 
+  // Turn today's photo: the server fixes the file on disk; ?v=<rev> makes every screen reload it.
+  const [rotating, setRotating] = useState(false);
+  const [rotateError, setRotateError] = useState<string | null>(null);
+  const rotatingRef = useRef(false);
+  const canRotate = server && serverCanRotate && !!entry && JPEG.test(entry.name);
+
+  const rotate = useCallback(async () => {
+    if (!entry || rotatingRef.current) return;
+    rotatingRef.current = true;
+    setRotating(true);
+    setRotateError(null);
+    try {
+      const r = await postRotate(entry.name, 90);
+      if ('rev' in r) {
+        const rev = r.rev;
+        setRevs((prev) => ({ ...prev, [entry.name]: rev }));
+      } else {
+        setRotateError(`Não foi possível girar: ${r.error}`);
+      }
+    } finally {
+      rotatingRef.current = false;
+      setRotating(false);
+    }
+  }, [entry]);
+
+  useEffect(() => {
+    if (!rotateError) return;
+    const timer = window.setTimeout(() => setRotateError(null), ERROR_MS);
+    return () => window.clearTimeout(timer);
+  }, [rotateError]);
+
+  const rev = entry ? revs[entry.name] : undefined;
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -122,7 +175,7 @@ export function useDailyImage(folder: ImageFolder | null, now: Date): DailyImage
       return;
     }
     if (entry.url) {
-      setUrl(entry.url);
+      setUrl(rev ? `${entry.url}?v=${rev}` : entry.url);
       return;
     }
     let objectUrl: string | null = null;
@@ -143,7 +196,18 @@ export function useDailyImage(folder: ImageFolder | null, now: Date): DailyImage
         window.setTimeout(() => URL.revokeObjectURL(u), 2000);
       }
     };
-  }, [entry]);
+  }, [entry, rev]);
 
-  return { url, name: entry?.name ?? null, pick, canReroll: count >= 2, reroll, rerolling };
+  return {
+    url,
+    name: entry?.name ?? null,
+    pick,
+    canReroll: count >= 2,
+    reroll,
+    rerolling,
+    canRotate,
+    rotate,
+    rotating,
+    rotateError,
+  };
 }

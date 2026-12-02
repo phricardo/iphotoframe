@@ -9,6 +9,7 @@ import { mkdir, opendir, readFile, rename, stat, writeFile } from 'node:fs/promi
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { handleTime, timePayload } from './clock.mjs';
+import { findJpegtran, JPEG_EXT, rotateJpeg } from './jpegRotate.mjs';
 
 export const IMAGE_EXT = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 const IGNORED_DIRS = new Set(['lost+found', '$RECYCLE.BIN', 'System Volume Information', 'node_modules']);
@@ -48,7 +49,8 @@ export async function sendFile(req, res, file, cacheControl) {
   } catch {
     return false;
   }
-  const etag = `W/"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
+  // ctime too: a turned photo keeps its mtime (and maybe its size), but its ctime always changes.
+  const etag = `W/"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}-${Math.floor(info.ctimeMs).toString(16)}"`;
   const headers = {
     'Content-Type': MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
     'Cache-Control': cacheControl,
@@ -133,18 +135,24 @@ export function parseExclude(value, warn = console.warn) {
 
 /** Most photos remembered as "skipped today" (re-drawn away from). */
 const MAX_SKIPPED = 200;
+/** Most turned photos remembered (so every screen reloads them). */
+const MAX_REVS = 200;
 
 /**
- * @param {{ root: string, rescanMinutes?: number, exclude?: RegExp, stateFile?: string, log?: (msg: string) => void, warn?: (msg: string) => void }} options
+ * @param {{ root: string, rescanMinutes?: number, exclude?: RegExp, stateFile?: string, jpegtran?: string | null, log?: (msg: string) => void, warn?: (msg: string) => void }} options
  *   `exclude` is tested against the path relative to `root`, with `/` separators (folders and files).
  *   `stateFile` keeps today's re-drawn photo (POST /api/today) across restarts; without it, only in memory.
+ *   `jpegtran` (see findJpegtran) enables POST /api/rotate; null turns it off.
  */
-export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFile, log = console.log, warn = console.warn }) {
+export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFile, jpegtran = null, log = console.log, warn = console.warn }) {
   const ROOT = path.resolve(root);
   let library = { name: path.basename(ROOT) || ROOT, count: 0, images: [] };
   let imageSet = new Set();
   /** Photo re-drawn for a day: { date: 'YYYY-MM-DD' (São Paulo), name, skipped }. */
   let today = null;
+  /** Turned photos: name → revision, appended as ?v= by the clients to reload them. */
+  const revs = new Map();
+  const rotating = new Set();
   let libraryJson = null;
   let libraryGz = null;
   let scanning = false;
@@ -232,10 +240,54 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFil
   /** Today's state: the re-drawn photo when it is from today and still in the library. */
   function currentToday() {
     const date = timePayload().date;
+    const extra = { canRotate: !!jpegtran, revs: Object.fromEntries(revs) };
     if (today && today.date === date && imageSet.has(today.name)) {
-      return { date, name: today.name, skipped: today.skipped.filter((n) => imageSet.has(n)) };
+      return { date, name: today.name, skipped: today.skipped.filter((n) => imageSet.has(n)), ...extra };
     }
-    return { date, name: null, skipped: [] };
+    return { date, name: null, skipped: [], ...extra };
+  }
+
+  /* ---- turn a photo (fixed on disk) ---- */
+
+  async function handleRotate(req, res) {
+    if (req.method !== 'POST') {
+      res.writeHead(405, { Allow: 'POST' });
+      return res.end();
+    }
+    if (!jpegtran) return sendJsonBody(req, res, 501, { error: 'jpegtran não instalado (pacote libjpeg-turbo-progs)' });
+    let data;
+    try {
+      data = JSON.parse(await readBody(req));
+    } catch {
+      return sendJsonBody(req, res, 400, { error: 'invalid body' });
+    }
+    const name = data?.name;
+    const degrees = data?.degrees;
+    if (typeof name !== 'string' || !imageSet.has(name)) return sendJsonBody(req, res, 400, { error: 'unknown photo' });
+    if (!JPEG_EXT.test(name)) return sendJsonBody(req, res, 400, { error: 'só fotos JPEG podem ser giradas' });
+    if (degrees !== 90 && degrees !== 180 && degrees !== 270) return sendJsonBody(req, res, 400, { error: 'invalid degrees' });
+    const file = safeJoin(ROOT, name);
+    if (!file) return sendJsonBody(req, res, 400, { error: 'unknown photo' });
+    if (rotating.has(name)) return sendJsonBody(req, res, 409, { error: 'already rotating' });
+
+    rotating.add(name);
+    try {
+      await rotateJpeg(file, degrees, jpegtran);
+    } catch (e) {
+      const denied = e.code === 'EACCES' || e.code === 'EPERM' || e.code === 'EROFS';
+      warn(`[girar] ${name}: ${e.code ?? e.message}`);
+      return sendJsonBody(req, res, denied ? 403 : 500, {
+        error: denied ? 'sem permissão para gravar no HD' : 'não foi possível girar a foto',
+      });
+    } finally {
+      rotating.delete(name);
+    }
+    const rev = Date.now();
+    revs.delete(name);
+    revs.set(name, rev);
+    while (revs.size > MAX_REVS) revs.delete(revs.keys().next().value);
+    log(`[girar] ${name} (${degrees}°)`);
+    sendJsonBody(req, res, 200, { name, rev });
   }
 
   async function handleToday(req, res) {
@@ -264,12 +316,16 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFil
     sendJsonBody(req, res, 200, currentToday());
   }
 
-  /** Serves /api/photos, /api/today and /photos/*. Returns false for any other route. */
+  /** Serves /api/photos, /api/today, /api/rotate and /photos/*. Returns false for any other route. */
   async function handle(req, res) {
     const pathname = requestPath(req);
     if (pathname === null) return false;
     if (pathname === '/api/today') {
       await handleToday(req, res);
+      return true;
+    }
+    if (pathname === '/api/rotate') {
+      await handleRotate(req, res);
       return true;
     }
     const isApi = pathname === '/api/photos';
@@ -296,7 +352,8 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFil
       notFound(res);
       return true;
     }
-    if (!(await sendFile(req, res, file, 'public, max-age=86400'))) notFound(res);
+    // Revalidated on every load (cheap 304): a photo turned on disk is never shown stale.
+    if (!(await sendFile(req, res, file, 'no-cache'))) notFound(res);
     return true;
   }
 
@@ -316,6 +373,13 @@ export function createPhotoLibrary({ root, rescanMinutes = 30, exclude, stateFil
   }
 
   return { root: ROOT, scan, start, stop, handle };
+}
+
+/** Startup log line about the "Girar" feature. */
+export function rotateStatus(jpegtran) {
+  return jpegtran
+    ? `girar fotos: ligado (${jpegtran})`
+    : 'girar fotos: desligado — instale o jpegtran (sudo apt install libjpeg-turbo-progs)';
 }
 
 /* ---------------- vite plugin ---------------- */
@@ -346,11 +410,14 @@ export function photoApi() {
     }
     const exclude = parseExclude(env.PHOTOS_EXCLUDE, (m) => logger.warn(m));
     if (exclude) logger.info(`[fotos] excluindo: ${exclude}`);
+    const jpegtran = await findJpegtran({ JPEGTRAN: env.JPEGTRAN });
+    logger.info(`[fotos] ${rotateStatus(jpegtran)}`);
     const lib = createPhotoLibrary({
       root,
       rescanMinutes: Number(env.RESCAN_MINUTES ?? 30),
       exclude,
       stateFile: path.resolve(env.STATE_FILE?.trim() || path.join(process.cwd(), '.data', 'today.json')),
+      jpegtran,
       log: (m) => logger.info(m, { timestamp: true }),
       warn: (m) => logger.warn(m, { timestamp: true }),
     });

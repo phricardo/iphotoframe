@@ -115,6 +115,9 @@ export default function App() {
             hintKey={hintKey}
             onReroll={canReroll ? () => void daily.reroll() : undefined}
             rerolling={daily.rerolling}
+            onRotate={daily.canRotate ? () => void daily.rotate() : undefined}
+            rotating={daily.rotating}
+            rotateError={daily.rotateError}
           />
         )}
       </main>
